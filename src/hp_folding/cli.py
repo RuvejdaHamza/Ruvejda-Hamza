@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import json
 import math
 from pathlib import Path
+import random
 import sys
 import time
 import tracemalloc
@@ -86,8 +87,14 @@ def build_argument_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--sequence",
-        required=True,
+        default=None,
         help="Standard amino-acid sequence, for example ACDEFGHIKLMNPQRSTVWY.",
+    )
+    parser.add_argument(
+        "--length",
+        type=_positive_integer,
+        default=None,
+        help="Generate a random amino-acid sequence of this length.",
     )
     parser.add_argument(
         "--algorithm",
@@ -133,6 +140,96 @@ def build_argument_parser() -> argparse.ArgumentParser:
 
 def parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return build_argument_parser().parse_args(argv)
+
+
+def _prompt_choice(prompt: str, choices: tuple[str, ...], default: str) -> str:
+    while True:
+        answer = input(f"{prompt} [{default}]: ").strip().lower()
+        if not answer:
+            return default
+        if answer in choices:
+            return answer
+        print(f"Zgjidh njeren nga keto: {', '.join(choices)}")
+
+
+def _prompt_positive_integer(prompt: str, default: int) -> int:
+    while True:
+        answer = input(f"{prompt} [{default}]: ").strip()
+        if not answer:
+            return default
+        try:
+            value = int(answer)
+            if value >= 1:
+                return value
+        except ValueError:
+            pass
+        print("Fut nje numer te plote me te madh se zero.")
+
+
+def _prompt_seed(prompt: str, default: int) -> int:
+    while True:
+        answer = input(f"{prompt} [{default}]: ").strip()
+        if not answer:
+            return default
+        try:
+            return int(answer)
+        except ValueError:
+            print("Fut nje numer te plote.")
+
+
+def _prompt_negative_float(prompt: str, default: float) -> float:
+    while True:
+        answer = input(f"{prompt} [{default:g}]: ").strip()
+        if not answer:
+            return default
+        try:
+            value = float(answer)
+            if math.isfinite(value) and value < 0:
+                return value
+        except ValueError:
+            pass
+        print("Fut nje numer negativ, p.sh. -1.")
+
+
+def _prompt_optional_float(prompt: str) -> float | None:
+    while True:
+        answer = input(f"{prompt} [pa kufi kohor]: ").strip()
+        if not answer:
+            return None
+        try:
+            value = float(answer)
+            if math.isfinite(value) and value > 0:
+                return value
+        except ValueError:
+            pass
+        print("Fut nje numer pozitiv, ose shtyp Enter.")
+
+
+def _apply_interactive_input(arguments: argparse.Namespace) -> None:
+    if arguments.sequence is None and arguments.length is None:
+        length = _prompt_positive_integer("Gjatësia e sekuencës (p.sh. 8)", 8)
+    elif arguments.length is not None:
+        length = arguments.length
+    else:
+        length = None
+
+    if length is not None:
+        amino_acids = "ACDEFGHIKLMNPQRSTVWY"
+        arguments.sequence = "".join(random.choice(amino_acids) for _ in range(length))
+        print(f"Sekuenca e gjeneruar ({length} aminoacide): {arguments.sequence}")
+
+    arguments.algorithm = _prompt_choice(
+        "Algoritmi",
+        ("sa", "ga", "hybrid", "all"),
+        arguments.algorithm,
+    )
+    arguments.max_evaluations = _prompt_positive_integer(
+        "Maksimumi i evaluimeve",
+        arguments.max_evaluations,
+    )
+    arguments.seed = _prompt_seed("Seed", arguments.seed)
+    arguments.hh_energy = _prompt_negative_float("H-H contact energy", arguments.hh_energy)
+    arguments.time_limit = _prompt_optional_float("Time limit ne sekonda")
 
 
 def load_constraints(
@@ -544,7 +641,30 @@ def _print_comparison(records: list[RunRecord]) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    arguments = parse_arguments(argv)
+    raw_arguments = list(argv) if argv is not None else sys.argv[1:]
+    arguments = parse_arguments(raw_arguments)
+
+    if not raw_arguments:
+        _apply_interactive_input(arguments)
+    elif arguments.sequence is None and arguments.length is not None:
+        amino_acids = "ACDEFGHIKLMNPQRSTVWY"
+        arguments.sequence = "".join(
+            random.choice(amino_acids) for _ in range(arguments.length)
+        )
+        print(
+            f"Sekuenca e gjeneruar "
+            f"({arguments.length} aminoacide): {arguments.sequence}"
+        )
+    elif arguments.sequence is None:
+        length = _prompt_positive_integer("Gjatësia e sekuencës (p.sh. 8)", 8)
+        amino_acids = "ACDEFGHIKLMNPQRSTVWY"
+        arguments.sequence = "".join(
+            random.choice(amino_acids) for _ in range(length)
+        )
+        print(
+            f"Sekuenca e gjeneruar ({length} aminoacide): {arguments.sequence}"
+        )
+
     try:
         sequence = process_sequence(arguments.sequence)
         constraints = load_constraints(arguments.constraints, sequence.length)
