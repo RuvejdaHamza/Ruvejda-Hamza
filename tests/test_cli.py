@@ -46,6 +46,11 @@ class CliTests(unittest.TestCase):
         self.assertEqual(defaults.max_evaluations, 200)
         self.assertEqual(defaults.hh_energy, -1.0)
 
+    def test_argument_parsing_accepts_sequence_length(self):
+        arguments = parse_arguments(["--length", "8"])
+        self.assertIsNone(arguments.sequence)
+        self.assertEqual(arguments.length, 8)
+
     def test_argument_parsing_rejects_nonpositive_limits_and_nonnegative_hh_energy(self):
         for option, value in (
             ("--max-evaluations", "0"),
