@@ -1,299 +1,178 @@
-# AI-Based Protein Structure Prediction and Optimization
+# Palosja dhe optimizimi i proteinave me modelin HP
 
-This project implements a 2D Hydrophobic-Polar (HP) lattice protein-folding
-model and compares Simulated Annealing (SA), a Genetic Algorithm (GA), and a
-hybrid GA + SA optimizer.
+## Qëllimi i projektit
 
-## Project layout
+Projekti demonstron se si mund të kërkohet një palosje me energji të ulët
+duke përdorur tre metoda optimizimi: Simulated Annealing (SA), Genetic
+Algorithm (GA) dhe një algoritëm hibrid GA + SA. Programi pranon një sekuencë
+aminoacidesh, e kthen në modelin H/P, krijon forma kandidate në rrjetë
+katrore 2D dhe krahason rezultatet e algoritmeve.
 
-```text
-.
-├── benchmarks/             # Reproducible performance comparisons
-├── docs/                   # Algorithm, model, architecture, and project notes
-├── src/
-│   └── hp_folding/         # Reusable Python package
-├── tests/                  # Unit tests
-└── README.md
+Ky është projekt algoritmik me model të thjeshtuar 2D, jo parashikues i
+strukturës reale 3D apo i formës biologjike të një proteine.
+
+## Si funksionon modeli HP
+
+Secili aminoacid klasifikohet si hidrofobik (`H`) ose polar (`P`):
+
+- **Hidrofobik:** A, C, G, I, L, M, F, P, W, Y, V
+- **Polar:** R, N, D, Q, E, K, S, T, H
+
+Shkronja `P` mund të nënkuptojë prolinën në sekuencën e aminoacideve, por
+mbetjen polare në sekuencën HP. Për shembull, `ACDE` kthehet në `HHPP`.
+Programi shfaq sekuencën origjinale, vargun H/P dhe përputhjen pozicion pas
+pozicioni.
+
+Në strukturën 2D, çdo aminoacid zë një pikë në rrjetë. Aminoacidet e
+njëpasnjëshme lidhen me hapa lart, poshtë, majtas ose djathtas. Struktura
+kandidate duhet:
+
+1. Të jetë e lidhur: aminoacidet pasuese janë pika fqinje në rrjetë.
+2. Të mos mbivendoset: dy aminoacide nuk mund të zënë të njëjtën pikë.
+
+Modeli jep energji negative për kontaktet mes aminoacideve `H` që janë
+fqinje në rrjetë, por jo pasuese në sekuencë. Sa më shumë kontakte të tilla,
+aq më e ulët energjia dhe aq më i mirë rezultati sipas këtij modeli.
+
+## Algoritmet
+
+### Simulated Annealing (SA)
+
+SA nis nga një strukturë e vlefshme dhe provon ndryshime lokale, si lëvizje
+skaji, qosheje ose crankshaft. Pranon gjithmonë një ndryshim që e ul energjinë;
+ndonjëherë pranon edhe një ndryshim më të keq, me probabilitet që zvogëlohet
+ndërsa temperatura ftohet. Kjo e ndihmon të dalë nga minimumet lokale.
+Programi ruan strukturën më të mirë të gjetur, edhe nëse gjendja e fundit
+është më e keqe.
+
+### Genetic Algorithm (GA)
+
+GA punon me një popullatë strukturash kandidate. Zgjedh strukturat me energji
+më të mirë si prindër, i bashkon përmes crossover-it dhe ndryshon disa hapa
+me mutacion. Kandidatët e pavlefshëm, për shembull ata që mbivendosen,
+refuzohen. Elitizmi ruan disa nga zgjidhjet më të mira në gjeneratën pasuese.
+
+### Algoritmi hibrid (GA + SA)
+
+Hibridi përdor GA-në për të eksploruar shumë struktura dhe SA-në për të
+përmirësuar lokalisht disa kandidatë premtues. Kështu kombinon kërkimin e
+popullatës me rregullimin hap pas hapi. GA dhe SA brenda hibridit ndajnë
+buxhetin e evaluimeve të atij ekzekutimi.
+
+Asnjë algoritëm nuk garanton gjetjen e optimumit global. Rezultatet varen nga
+sekuenca, seed-i dhe buxheti i evaluimeve.
+
+## Nisja në Windows PowerShell
+
+Hap PowerShell në folderin e projektit:
+
+```powershell
+cd "C:\Users\PC\Desktop\Xampp\htdocs\AI-Based-Protein-Structure"
 ```
 
-Core functionality is organized by responsibility:
+Vendos rrugën e paketës:
 
-- `sequence_processing.py`: amino-acid validation and H/P conversion.
-- `structure.py`: lattice coordinates, self-avoiding walk validation, and generation.
-- `energy.py`: non-consecutive H-H contact energy.
-- `local_moves.py`: end, corner, crankshaft, and neighborhood operators.
-- `simulated_annealing.py`, `genetic_algorithm.py`, `hybrid_optimizer.py`:
-  optimization algorithms.
-- `search_space.py`: symmetry keys and incremental energy tracking.
-- `experiment_runner.py`: reproducible runs with a shared evaluation budget.
-- `experiment_analysis.py`: statistics, convergence analysis, and plots from
-  recorded run-level CSV data.
-- `visualization.py`: validated lattice plots and algorithm comparisons using
-  the structures saved in experiment records.
-- `cli.py`: command-line folding runs with per-algorithm evaluation/time limits,
-  optional hard constraints, and structure reporting.
-- `webapp.py` and `web.html`: local browser interface for entering a sequence
-  and viewing the 2D amino-acid and H/P structures.
+```powershell
+$env:PYTHONPATH = "src"
+```
 
-Install the analysis dependencies from the project root:
+Nevojitet Python 3.10 ose më i ri. Për funksionet bazë të palosjes dhe faqen
+web mjafton Python. Për analizën, grafikat PNG dhe analizën e eksperimenteve
+instalo varësitë:
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-## Run tests (PowerShell)
+### Përdorimi nga terminali me pyetje interaktive
 
-From the project root:
-
-```powershell
-$env:PYTHONPATH = "src"
-python -m unittest discover -s tests -v
-```
-
-## Run the performance benchmark (PowerShell)
+Nise CLI-në pa argumente; programi pyet për gjatësinë, algoritmin, numrin
+maksimal të evaluimeve dhe seed-in:
 
 ```powershell
-$env:PYTHONPATH = "src"
-python -m benchmarks.benchmark_performance
+python -m hp_folding.cli
 ```
 
-## Run the experiment framework
+Sekuenca gjenerohet rastësisht nga gjatësia që jep. Për shembull, gjatësia
+`8` krijon sekuencë me 8 aminoacide.
 
-The runner evaluates all 40 synthetic and UniProt-derived cases with ten
-independent seeded runs for each of SA, GA, and the hybrid (1,200 runs total).
-It uses a shared cap of 200 objective evaluations per run; the hybrid shares
-that cap between GA and nested SA. The cap counts initial energy scoring.
+### Përdorimi nga terminali me sekuencë të caktuar
 
 ```powershell
-$env:PYTHONPATH = "src"
-python -m hp_folding.experiment_runner
+python -m hp_folding.cli --sequence ACDEFGHIKL --algorithm all --max-evaluations 200 --seed 42
 ```
 
-## Run the command-line optimizer
-
-The CLI validates the amino-acid sequence, converts it to H/P, and runs SA,
-GA, the hybrid, or all three. Each algorithm receives its own objective
-evaluation budget and optional wall-clock deadline. `--hh-energy` is the
-negative energy contribution per H-H contact; its default is `-1.0`.
-
-From PowerShell:
+`--algorithm` pranon `sa`, `ga`, `hybrid` ose `all`. Për gjenerim rastësor
+nga terminali mund të përdorësh edhe:
 
 ```powershell
-$env:PYTHONPATH = "src"
-python -m hp_folding.cli --sequence ACDEFGHIKLMNPQRSTVWY --algorithm all --max-evaluations 200 --seed 42
+python -m hp_folding.cli --length 8 --algorithm hybrid --max-evaluations 100 --seed 42
 ```
 
-## Run the local web interface
+Për kufi kohe dhe ruajtje të vizatimit si PNG:
 
-From the project root in PowerShell:
+```powershell
+python -m hp_folding.cli --sequence ACDE --algorithm hybrid --max-evaluations 200 --time-limit 30 --seed 42 --png results\fold.png
+```
+
+Kur përdoret `all`, terminali shfaq strukturat me aminoacide dhe me H/P për
+secilin algoritëm, si dhe tabelën krahasuese.
+
+## Faqja web lokale
+
+Nga folderi i projektit në PowerShell, nise serverin:
 
 ```powershell
 $env:PYTHONPATH = "src"
 python -m hp_folding.webapp
 ```
 
-Open `http://127.0.0.1:8000` in a browser. Enter an amino-acid sequence or
-choose a length for a randomly generated sequence, then select the algorithm,
-evaluation budget, and seed. The page shows the amino-acid and H/P structures
-side by side for each selected algorithm. Selecting all algorithms also adds a
-comparison table with final/best energy, evaluation count, runtime, and peak
-memory. Stop the local server with `Ctrl+C`.
+Mbaje terminalin hapur dhe vizito [http://127.0.0.1:8000](http://127.0.0.1:8000).
+Faqja lejon të:
 
-Run one optimizer with a time limit and save its best-so-far structure:
+- shkruash një sekuencë aminoacidesh ose zgjedhësh gjatësinë për sekuencë
+  rastësore;
+- zgjedhësh SA, GA, Hybrid ose të gjithë algoritmet;
+- caktosh maksimumin e evaluimeve dhe seed-in;
+- shohësh strukturat 2D me aminoacide dhe me H/P;
+- krahasosh energjinë, evaluimet, kohën dhe memorien në tabelën përmbledhëse.
 
-```powershell
-python -m hp_folding.cli --sequence ACDEFGHIKLMNPQRSTVWY --algorithm hybrid --max-evaluations 200 --time-limit 30 --seed 42 --hh-energy -1.5 --png results\fold.png
-```
+Për tabelën krahasuese zgjidh **Të gjithë (SA, GA, Hybrid)**. Serveri ndalet
+me `Ctrl+C`. XAMPP nuk nevojitet për këtë faqe lokale.
 
-An optional constraints JSON file uses zero-based residue and step indices.
-Fixed contacts require the specified non-consecutive residues to occupy
-neighboring lattice sites; forbidden positions are `(x, y)` lattice
-coordinates, and fixed directions constrain the step starting at that
-zero-based residue index. For example:
+## Eksperimentet dhe testet
 
-```json
-{
-  "fixed_contacts": [[0, 3]],
-  "forbidden_positions": [[3, 0]],
-  "fixed_directions": {"0": "R"}
-}
-```
-
-Use the constraints with:
-
-```powershell
-python -m hp_folding.cli --sequence ACDE --algorithm all --constraints constraints.json
-```
-
-Structures that violate constraints are rejected during validation and
-candidate generation. The CLI prints the amino-acid sequence, its H/P
-representation, and the residue-by-residue mapping. For each algorithm, it
-prints two ASCII lattice drawings with identical coordinates: one labeled with
-the original amino-acid letters and one with H/P. It also reports best/final energy,
-candidate counts, objective evaluations, wall time, and traced Python peak
-memory. In `all` mode it prints a comparison table and writes a
-separate PNG for each algorithm if `--png` is supplied. Time checks are
-cooperative at candidate-generation/evaluation boundaries; a currently
-executing Python operation can finish just after the requested deadline.
-
-In a Kaggle Notebook:
-
-```python
-import sys
-sys.path.insert(0, "/kaggle/working/daaprojekti1/src")
-
-from hp_folding.experiment_runner import run_experiments
-from hp_folding.experiment_analysis import analyze_experiment_csv
-
-runs_df, summary_df = run_experiments(
-    run_count=10,
-    energy_budget=200,
-    output_dir="/kaggle/working/results",
-)
-display(summary_df)
-display(
-    runs_df[
-        [
-            "case_id",
-            "algorithm",
-            "replicate",
-            "runtime_seconds",
-            "peak_memory_bytes",
-            "generated_candidates",
-            "valid_candidates",
-            "invalid_candidates",
-            "energy_evaluations",
-            "convergence_evaluations_to_best",
-            "final_energy",
-        ]
-    ].head()
-)
-```
-
-Analyze the recorded data and generate summaries and six plots:
-
-```python
-analysis = analyze_experiment_csv(
-    "/kaggle/working/results/experiment_runs.csv",
-    output_dir="/kaggle/working/results/analysis",
-)
-display(analysis.algorithm_summary)
-display(analysis.length_summary)
-
-from IPython.display import Image, display
-
-for plot_path in analysis.plot_paths:
-    display(Image(filename=str(plot_path)))
-```
-
-The analysis writes algorithm-, length-, and case-level summary CSV files,
-plus a convergence table and six PNG plots. Tables report mean final energy,
-sample standard deviation, best/worst energy, mean wall and CPU time, mean
-traced memory, validity percentages, and candidate/evaluation counts. The
-runtime-versus-length plot uses median wall time so a single long scheduling
-pause does not flatten the trends; raw mean, median, and maximum are retained
-in the length summary. Quality statistics use only
-completed runs with valid returned structures; validity and failure
-percentages retain all run records. Standard deviation is the sample standard
-deviation and remains undefined for a single valid run. Best energy is the
-minimum (more negative is better); worst energy is the maximum.
-
-Convergence curves show the median best-so-far energy at recorded
-objective-evaluation checkpoints, including the measured terminal best at each
-run's actual evaluation count. Between checkpoints they hold the latest
-recorded value and do not extrapolate beyond termination. GA and hybrid
-histories are generation-grained, so they cannot locate improvements within a
-generation. Per-length means also combine distinct sequence cases and should
-be interpreted alongside the case-level table.
-
-The runner stores per-run convergence histories as JSON text in
-`experiment_runs.csv` and writes `experiment_summary.csv` alongside it.
-Equal objective-evaluation caps provide a consistent search budget; runtime
-and peak Python-tracked memory are also recorded because algorithms have
-different candidate-generation overhead. The complete input/seed protocol is
-in [`docs/experimental-evaluation-protocol.md`](docs/experimental-evaluation-protocol.md).
-
-Timing uses `time.perf_counter()` around each optimizer call (including SA
-initial-structure generation, but excluding result validation and CSV work).
-Each run gets a fresh `tracemalloc` session; the runner refuses to start while
-another trace is active. `peak_memory_bytes` measures peak traced Python
-allocations, not process RSS or native-library allocations. Candidate counts
-cover all generated proposals (GA genomes and local-move attempts); valid and
-invalid proposals are reported separately. `convergence_evaluations_to_best`
-is the evaluation count at the first stored history checkpoint reaching the
-best energy. It is exact for SA's per-iteration history but generation-grained
-for GA and the hybrid, so it is a useful convergence indicator rather than an
-exact timestamp for each improvement.
-The analysis reports only values present in the input CSV; it does not fill
-missing runs or infer which optimizer is best.
-
-## Visualize recorded protein structures
-
-The visualization module reconstructs structures from each run's saved
-relative directions, validates chain connectivity and self-avoidance, and
-recomputes energy before plotting. Comparisons default to each algorithm's
-best valid recorded replicate for the selected case; pass `replicate` to show
-the same replicate number instead. Lattice axes use equal scale, residue
-indices are shown on the nodes, and non-consecutive H-H contacts are marked
-with dashed links.
-
-```python
-from hp_folding.visualization import plot_algorithm_comparison
-
-figure, selected_runs = plot_algorithm_comparison(
-    runs_df,
-    "real_HBB_N20",
-    output_path="/kaggle/working/results/visualizations/real_HBB_N20.png",
-)
-display(selected_runs)
-display(figure)
-```
-
-The returned table identifies the exact selected replicate and its recomputed
-energy/contact count. No coordinates are generated or repaired for display.
-
-From PowerShell, analyze an existing CSV with:
+Runner-i opsional ekzekuton testet e përsëritura për SA, GA dhe Hybrid, dhe
+ruan rezultatet në folderin `results`:
 
 ```powershell
 $env:PYTHONPATH = "src"
+python -m hp_folding.experiment_runner
+```
+
+Analiza e CSV-ve të gjeneruara:
+
+```powershell
 python -m hp_folding.experiment_analysis results\experiment_runs.csv --output-dir results\analysis
 ```
 
-Create an actual-structure comparison from a recorded run CSV:
+Për të ekzekutuar testet:
 
 ```powershell
 $env:PYTHONPATH = "src"
-python -m hp_folding.visualization results\experiment_runs.csv --case-id real_HBB_N20
+python -m unittest discover -s tests -v
 ```
 
-Benchmark values are workload- and machine-dependent; see
-[`docs/search-space-reduction.md`](docs/search-space-reduction.md) for recorded
-measurements and their limitations.
+## Struktura kryesore e projektit
 
-## Use in a Kaggle Notebook
-
-After adding or cloning the project files into the Kaggle notebook environment,
-add the `src` directory to Python's import path:
-
-```python
-import sys
-sys.path.insert(0, "/kaggle/working/daaprojekti1/src")
-
-from hp_folding.sequence_processing import process_sequence
-from hp_folding.structure import generate_random_valid_structure
-from hp_folding.simulated_annealing import run_simulated_annealing
-```
-
-Adjust the path to the directory where the project was placed in the notebook.
-The folding algorithms use the Python standard library; analysis and plotting
-use Pandas, NumPy, and Matplotlib from `requirements.txt`.
-
-## Documentation
-
-Start with [`docs/project-progress-summary.md`](docs/project-progress-summary.md)
-for the project overview. The detailed theoretical bounds are in
-[`docs/complexity-analysis.md`](docs/complexity-analysis.md).
-The reproducible algorithm comparison plan is in
-[`docs/experimental-evaluation-protocol.md`](docs/experimental-evaluation-protocol.md).
-For the complete technical documentation and oral-defense questions, see
-[`docs/project-defense-guide.md`](docs/project-defense-guide.md).
+- `src\hp_folding\sequence_processing.py` — validimi i aminoacideve dhe
+  përkthimi në H/P.
+- `src\hp_folding\structure.py` — përfaqësimi dhe validimi i strukturës 2D.
+- `src\hp_folding\energy.py` — llogaritja e energjisë dhe kontakteve H-H.
+- `src\hp_folding\simulated_annealing.py` — algoritmi SA.
+- `src\hp_folding\genetic_algorithm.py` — algoritmi GA.
+- `src\hp_folding\hybrid_optimizer.py` — algoritmi hibrid.
+- `src\hp_folding\cli.py` — programi për terminal.
+- `src\hp_folding\webapp.py` dhe `web.html` — serveri dhe ndërfaqja web.
+- `src\hp_folding\experiment_runner.py` — ekzekutimi i eksperimenteve.
+- `tests\` — testet automatike.
