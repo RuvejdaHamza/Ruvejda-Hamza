@@ -32,6 +32,8 @@ Core functionality is organized by responsibility:
   the structures saved in experiment records.
 - `cli.py`: command-line folding runs with per-algorithm evaluation/time limits,
   optional hard constraints, and structure reporting.
+- `webapp.py` and `web.html`: local browser interface for entering a sequence
+  and viewing the 2D amino-acid and H/P structures.
 
 Install the analysis dependencies from the project root:
 
@@ -81,6 +83,22 @@ $env:PYTHONPATH = "src"
 python -m hp_folding.cli --sequence ACDEFGHIKLMNPQRSTVWY --algorithm all --max-evaluations 200 --seed 42
 ```
 
+## Run the local web interface
+
+From the project root in PowerShell:
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m hp_folding.webapp
+```
+
+Open `http://127.0.0.1:8000` in a browser. Enter an amino-acid sequence or
+choose a length for a randomly generated sequence, then select the algorithm,
+evaluation budget, and seed. The page shows the amino-acid and H/P structures
+side by side for each selected algorithm. Selecting all algorithms also adds a
+comparison table with final/best energy, evaluation count, runtime, and peak
+memory. Stop the local server with `Ctrl+C`.
+
 Run one optimizer with a time limit and save its best-so-far structure:
 
 ```powershell
@@ -108,9 +126,12 @@ python -m hp_folding.cli --sequence ACDE --algorithm all --constraints constrain
 ```
 
 Structures that violate constraints are rejected during validation and
-candidate generation. The CLI reports best/final energy, candidate counts,
-objective evaluations, wall time, traced Python peak memory, and an ASCII
-lattice drawing. In `all` mode it also prints a comparison table and writes a
+candidate generation. The CLI prints the amino-acid sequence, its H/P
+representation, and the residue-by-residue mapping. For each algorithm, it
+prints two ASCII lattice drawings with identical coordinates: one labeled with
+the original amino-acid letters and one with H/P. It also reports best/final energy,
+candidate counts, objective evaluations, wall time, and traced Python peak
+memory. In `all` mode it prints a comparison table and writes a
 separate PNG for each algorithm if `--png` is supplied. Time checks are
 cooperative at candidate-generation/evaluation boundaries; a currently
 executing Python operation can finish just after the requested deadline.

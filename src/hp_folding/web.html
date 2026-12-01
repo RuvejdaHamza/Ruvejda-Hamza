@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="sq">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palosja e proteinave | Modeli HP</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, "Segoe UI", sans-serif;
+      color: #17213a;
+      background: #f3f6fb;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header {
+      padding: 28px max(24px, calc((100% - 1120px) / 2));
+      color: white;
+      background: linear-gradient(120deg, #17213a, #304d79);
+    }
+    header p { margin: 8px 0 0; color: #d7e4f8; }
+    h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.2rem); }
+    main { width: min(1120px, calc(100% - 32px)); margin: 28px auto 56px; }
+    .panel, .result-card {
+      border: 1px solid #dfe6f0;
+      border-radius: 16px;
+      background: white;
+      box-shadow: 0 8px 26px #17213a0b;
+    }
+    .panel { padding: 24px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      align-items: end;
+    }
+    label { display: block; margin-bottom: 7px; font-size: .92rem; font-weight: 650; }
+    input, select {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e3;
+      border-radius: 9px;
+      background: #fff;
+      color: inherit;
+      font: inherit;
+    }
+    input:focus, select:focus { outline: 3px solid #5b86d333; border-color: #4671c6; }
+    .wide { grid-column: 1 / -1; }
+    .hint { margin: 6px 0 0; color: #66738b; font-size: .84rem; }
+    button {
+      min-height: 46px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 9px;
+      background: #315eb7;
+      color: white;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: #244b99; }
+    button:disabled { opacity: .65; cursor: wait; }
+    #message { min-height: 1.5em; margin: 16px 0 0; color: #a12637; }
+    #summary { margin: 24px 0 16px; }
+    .chains { display: grid; gap: 6px; overflow-wrap: anywhere; }
+    .mapping { color: #65728a; font-size: .9rem; }
+    #results { display: grid; grid-template-columns: 1fr; gap: 18px; }
+    .result-card { padding: 20px; }
+    .result-card h2 { margin: 0 0 10px; font-size: 1.25rem; }
+    .stats { margin: 0 0 20px; color: #52617b; font-size: .9rem; }
+    .fold-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .fold-panel { min-width: 0; padding: 14px; border-radius: 12px; background: #f7f9fc; }
+    .fold-panel h3 { margin: 0 0 8px; font-size: .98rem; }
+    .fold-panel svg { display: block; width: 100%; min-height: 220px; }
+    .comparison { overflow-x: auto; margin-top: 20px; }
+    .comparison h2 { margin: 0 0 12px; }
+    table { width: 100%; border-collapse: collapse; background: white; }
+    th, td { padding: 11px 12px; border-bottom: 1px solid #e3e9f1; text-align: left; white-space: nowrap; }
+    th { background: #f0f4fa; color: #34425d; font-size: .88rem; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; color: #52617b; font-size: .84rem; }
+    .legend span { display: inline-flex; gap: 6px; align-items: center; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .dot.h { background: #d55e00; }
+    .dot.p { background: #0072b2; }
+    .bond { stroke: #98a5b8; stroke-width: 3; }
+    .residue { stroke: white; stroke-width: 2; }
+    .residue-label { fill: white; font-size: 14px; font-weight: 750; text-anchor: middle; dominant-baseline: central; }
+    .residue-index { fill: #52617b; font-size: 10px; text-anchor: middle; }
+    .error { color: #a12637; }
+    @media (max-width: 680px) {
+      .form-grid, .fold-pair { grid-template-columns: 1fr; }
+      .wide { grid-column: auto; }
+      header { padding: 24px 18px; }
+      main { width: min(100% - 24px, 1120px); margin-top: 16px; }
+      .panel { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Palosja e proteinave</h1>
+    <p>Modeli 2D HP · zgjedh sekuencën dhe algoritmin, pastaj krahaso strukturat.</p>
+  </header>
+  <main>
+    <section class="panel" aria-labelledby="input-title">
+      <h2 id="input-title">Të dhënat e ekzekutimit</h2>
+      <form id="fold-form">
+        <div class="form-grid">
+          <div class="wide">
+            <label for="sequence">Sekuenca e aminoacideve (opsionale)</label>
+            <input id="sequence" name="sequence" placeholder="p.sh. ACDEFGHIKL" autocomplete="off">
+            <p class="hint">Përdor kodet standarde me një shkronjë, ose lëre bosh dhe cakto gjatësinë për gjenerim rastësor.</p>
+          </div>
+          <div>
+            <label for="length">Gjatësia për gjenerim rastësor</label>
+            <input id="length" name="length" type="number" min="1" max="200" placeholder="p.sh. 8">
+          </div>
+          <div>
+            <label for="algorithm">Algoritmi</label>
+            <select id="algorithm" name="algorithm">
+              <option value="all">Të gjithë (SA, GA, Hybrid)</option>
+              <option value="sa">Simulated Annealing (SA)</option>
+              <option value="ga">Genetic Algorithm (GA)</option>
+              <option value="hybrid">Hybrid (GA + SA)</option>
+            </select>
+          </div>
+          <div>
+            <label for="evaluations">Maksimumi i evaluimeve</label>
+            <input id="evaluations" name="evaluations" type="number" min="1" value="200" required>
+          </div>
+          <div>
+            <label for="seed">Seed</label>
+            <input id="seed" name="seed" type="number" step="1" value="42" required>
+          </div>
+          <div class="wide">
+            <button id="submit" type="submit">Gjenero palosjen 2D</button>
+          </div>
+        </div>
+      </form>
+      <p id="message" role="status" aria-live="polite"></p>
+    </section>
+    <section id="summary" hidden aria-live="polite"></section>
+    <section id="results" aria-live="polite"></section>
+  </main>
+  <script>
+    const form = document.querySelector("#fold-form");
+    const sequenceField = document.querySelector("#sequence");
+    const lengthField = document.querySelector("#length");
+    const message = document.querySelector("#message");
+    const results = document.querySelector("#results");
+    const summary = document.querySelector("#summary");
+    const algorithmLabels = {
+      simulated_annealing: "Simulated Annealing (SA)",
+      genetic_algorithm: "Genetic Algorithm (GA)",
+      hybrid_ga_sa: "Hybrid (GA + SA)"
+    };
+
+    function addSvgElement(parent, name, attributes, text) {
+      const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+      for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+      if (text !== undefined) element.textContent = text;
+      parent.appendChild(element);
+      return element;
+    }
+
+    function drawFold(container, sequence, hp, coordinates) {
+      const points = coordinates.map(([x, y]) => ({ x, y: -y }));
+      const xs = points.map(point => point.x);
+      const ys = points.map(point => point.y);
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const gap = 64, padding = 38;
+      const width = Math.max(180, (maxX - minX) * gap + padding * 2);
+      const height = Math.max(180, (maxY - minY) * gap + padding * 2);
+      const svg = addSvgElement(container, "svg", {
+        viewBox: `0 0 ${width} ${height}`,
+        role: "img",
+        "aria-label": "Struktura e palosur në rrjetë 2D"
+      });
+      const screen = points.map(point => ({
+        x: padding + (point.x - minX) * gap,
+        y: padding + (point.y - minY) * gap
+      }));
+
+      screen.slice(1).forEach((point, index) => {
+        const previous = screen[index];
+        addSvgElement(svg, "line", {
+          x1: previous.x, y1: previous.y, x2: point.x, y2: point.y, class: "bond"
+        });
+      });
+
+      screen.forEach((point, index) => {
+        const isHydrophobic = hp[index] === "H";
+        const color = isHydrophobic ? "#d55e00" : "#0072b2";
+        addSvgElement(svg, "circle", {
+          cx: point.x, cy: point.y, r: 19, fill: color, class: "residue"
+        });
+        addSvgElement(svg, "text", {
+          x: point.x, y: point.y, class: "residue-label"
+        }, sequence[index]);
+        addSvgElement(svg, "text", {
+          x: point.x, y: point.y + 31, class: "residue-index"
+        }, String(index + 1));
+      });
+    }
+
+    function makeFoldPanel(title, sequence, hp, coordinates) {
+      const panel = document.createElement("section");
+      panel.className = "fold-panel";
+      const heading = document.createElement("h3");
+      heading.textContent = title;
+      panel.appendChild(heading);
+      drawFold(panel, sequence, hp, coordinates);
+      return panel;
+    }
+
+    function renderComparisonTable(items) {
+      const section = document.createElement("section");
+      section.className = "result-card comparison";
+      const heading = document.createElement("h2");
+      heading.textContent = "Krahasimi i algoritmeve";
+      section.appendChild(heading);
+
+      const table = document.createElement("table");
+      const headings = [
+        "Algoritmi", "Statusi", "Energjia finale", "Energjia më e mirë",
+        "Evaluime", "Koha (sek.)", "Memoria (bytes)"
+      ];
+      const thead = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      for (const title of headings) {
+        const cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = title;
+        headerRow.appendChild(cell);
+      }
+      thead.appendChild(headerRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      for (const item of items) {
+        const row = document.createElement("tr");
+        const values = [
+          algorithmLabels[item.algorithm] || item.algorithm,
+          item.status,
+          item.final_energy === null ? "N/A" : item.final_energy,
+          item.best_energy === null ? "N/A" : item.best_energy,
+          item.energy_evaluations,
+          item.runtime_seconds.toFixed(4),
+          item.peak_memory_bytes.toLocaleString()
+        ];
+        for (const value of values) {
+          const cell = document.createElement("td");
+          cell.textContent = String(value);
+          row.appendChild(cell);
+        }
+        tbody.appendChild(row);
+      }
+      table.appendChild(tbody);
+      section.appendChild(table);
+      results.appendChild(section);
+    }
+
+    function renderResponse(data) {
+      summary.hidden = false;
+      summary.replaceChildren();
+      const chains = document.createElement("div");
+      chains.className = "chains";
+      const aminoLine = document.createElement("strong");
+      aminoLine.textContent = `Aminoacidet: ${data.amino_acid_sequence.split("").join("-")}`;
+      const hpLine = document.createElement("strong");
+      hpLine.textContent = `H/P: ${data.hp_sequence.split("").join("-")}`;
+      const mapping = document.createElement("div");
+      mapping.className = "mapping";
+      mapping.textContent = "Përputhja: " + data.residue_mapping
+        .map(item => `${item.index}:${item.amino_acid}→${item.hp}`).join("  ");
+      chains.append(aminoLine, hpLine, mapping);
+      summary.appendChild(chains);
+
+      results.replaceChildren();
+      for (const item of data.results) {
+        const card = document.createElement("article");
+        card.className = "result-card";
+        const heading = document.createElement("h2");
+        heading.textContent = algorithmLabels[item.algorithm] || item.algorithm;
+        card.appendChild(heading);
+        const stats = document.createElement("p");
+        stats.className = item.status === "completed" ? "stats" : "stats error";
+        stats.textContent = item.coordinates
+          ? `Energjia më e mirë: ${item.best_energy} · Evaluime: ${item.energy_evaluations} · Koha: ${item.runtime_seconds.toFixed(3)} sek.`
+          : `Nuk u krijua strukturë: ${item.error || item.status}`;
+        card.appendChild(stats);
+        if (item.coordinates) {
+          const pair = document.createElement("div");
+          pair.className = "fold-pair";
+          pair.append(
+            makeFoldPanel("Aminoacidet", data.amino_acid_sequence, data.hp_sequence, item.coordinates),
+            makeFoldPanel("Modeli H/P", data.hp_sequence, data.hp_sequence, item.coordinates)
+          );
+          card.appendChild(pair);
+        }
+        results.appendChild(card);
+      }
+      if (data.results.length > 1) renderComparisonTable(data.results);
+    }
+
+    lengthField.addEventListener("input", () => {
+      if (lengthField.value) sequenceField.value = "";
+    });
+    sequenceField.addEventListener("input", () => {
+      if (sequenceField.value) lengthField.value = "";
+    });
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      message.textContent = "";
+      results.replaceChildren();
+      summary.hidden = true;
+      const button = document.querySelector("#submit");
+      button.disabled = true;
+      button.textContent = "Duke llogaritur...";
+      try {
+        const length = lengthField.value ? Number(lengthField.value) : null;
+        const response = await fetch("/api/fold", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sequence: sequenceField.value.trim(),
+            length,
+            algorithm: document.querySelector("#algorithm").value,
+            max_evaluations: Number(document.querySelector("#evaluations").value),
+            seed: Number(document.querySelector("#seed").value)
+          })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Kërkesa dështoi.");
+        renderResponse(data);
+      } catch (error) {
+        message.textContent = error.message || "Ndodhi një gabim gjatë llogaritjes.";
+      } finally {
+        button.disabled = false;
+        button.textContent = "Gjenero palosjen 2D";
+      }
+    });
+  </script>
+</body>
+</html>

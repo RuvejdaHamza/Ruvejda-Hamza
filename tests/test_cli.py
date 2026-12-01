@@ -187,8 +187,16 @@ class CliTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         text = output.getvalue()
         self.assertIn("=== Algorithm comparison ===", text)
+        self.assertIn("Amino-acid sequence: ACDE", text)
+        self.assertIn("HP sequence:         HHPP", text)
+        self.assertIn("Amino-acid chain:    A-C-D-E", text)
+        self.assertIn("H/P chain:           H-H-P-P", text)
+        self.assertIn("Residue mapping: 1:A->H 2:C->H 3:D->P 4:E->P", text)
         self.assertIn("Coordinates:", text)
-        self.assertIn("ASCII fold:", text)
+        self.assertIn("ASCII fold (amino acids):", text)
+        self.assertIn("ASCII fold (H/P):", text)
+        self.assertIn("1:A", text)
+        self.assertIn("1:H", text)
         self.assertIn("Energy evaluations:", text)
 
 

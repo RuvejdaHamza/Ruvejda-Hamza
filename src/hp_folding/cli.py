@@ -177,34 +177,6 @@ def _prompt_seed(prompt: str, default: int) -> int:
             print("Fut nje numer te plote.")
 
 
-def _prompt_negative_float(prompt: str, default: float) -> float:
-    while True:
-        answer = input(f"{prompt} [{default:g}]: ").strip()
-        if not answer:
-            return default
-        try:
-            value = float(answer)
-            if math.isfinite(value) and value < 0:
-                return value
-        except ValueError:
-            pass
-        print("Fut nje numer negativ, p.sh. -1.")
-
-
-def _prompt_optional_float(prompt: str) -> float | None:
-    while True:
-        answer = input(f"{prompt} [pa kufi kohor]: ").strip()
-        if not answer:
-            return None
-        try:
-            value = float(answer)
-            if math.isfinite(value) and value > 0:
-                return value
-        except ValueError:
-            pass
-        print("Fut nje numer pozitiv, ose shtyp Enter.")
-
-
 def _apply_interactive_input(arguments: argparse.Namespace) -> None:
     if arguments.sequence is None and arguments.length is None:
         length = _prompt_positive_integer("Gjatësia e sekuencës (p.sh. 8)", 8)
@@ -228,8 +200,6 @@ def _apply_interactive_input(arguments: argparse.Namespace) -> None:
         arguments.max_evaluations,
     )
     arguments.seed = _prompt_seed("Seed", arguments.seed)
-    arguments.hh_energy = _prompt_negative_float("H-H contact energy", arguments.hh_energy)
-    arguments.time_limit = _prompt_optional_float("Time limit ne sekonda")
 
 
 def load_constraints(
@@ -558,7 +528,9 @@ def _print_record(
         if isinstance(result, SimulatedAnnealingResult):
             print("Displayed structure: best-so-far (final energy is terminal state).")
         print(f"Termination: {termination}")
-        print("ASCII fold:")
+        print("ASCII fold (amino acids):")
+        print(_ascii_fold(sequence.amino_acid_sequence, structure))
+        print("ASCII fold (H/P):")
         print(_ascii_fold(sequence.hp_sequence, structure))
         if png_path is not None:
             _save_png(sequence, structure, abs(hh_energy), png_path)
@@ -670,6 +642,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         constraints = load_constraints(arguments.constraints, sequence.length)
     except (ValueError, OSError) as error:
         build_argument_parser().error(str(error))
+
+    print(f"Amino-acid sequence: {sequence.amino_acid_sequence}")
+    print(f"HP sequence:         {sequence.hp_sequence}")
+    print(f"Amino-acid chain:    {'-'.join(sequence.amino_acid_sequence)}")
+    print(f"H/P chain:           {'-'.join(sequence.hp_sequence)}")
+    print(
+        "Residue mapping: "
+        + " ".join(
+            f"{index}:{amino_acid}->{hp}"
+            for index, (amino_acid, hp) in enumerate(
+                zip(sequence.amino_acid_sequence, sequence.hp_sequence),
+                start=1,
+            )
+        )
+    )
 
     algorithms = (
         tuple(_ALGORITHM_NAMES)
