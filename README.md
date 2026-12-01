@@ -2,14 +2,16 @@
 
 ## Qëllimi i projektit
 
-Projekti demonstron se si mund të kërkohet një palosje me energji të ulët
-duke përdorur tre metoda optimizimi: Simulated Annealing (SA), Genetic
-Algorithm (GA) dhe një algoritëm hibrid GA + SA. Programi pranon një sekuencë
-aminoacidesh, e kthen në modelin H/P, krijon forma kandidate në rrjetë
-katrore 2D dhe krahason rezultatet e algoritmeve.
+Projekti demonstron kërkimin e një palosjeje me energji të ulët përmes
+Simulated Annealing (SA), Genetic Algorithm (GA) dhe algoritmit hibrid GA +
+SA. Sekuenca e aminoacideve kthehet në modelin H/P dhe mund të paloset në
+rrjetë katrore 2D ose kubike 3D. Faqja web ekzekuton dhe krahason të dy
+dimensionet. CLI-ja ofron buxhet, kufi kohe, energji H-H dhe kufizime
+strukturore; studimet eksperimentale dhe grafikët e shkallëzimit aktualisht
+mbulojnë modelin 2D.
 
-Ky është projekt algoritmik me model të thjeshtuar 2D, jo parashikues i
-strukturës reale 3D apo i formës biologjike të një proteine.
+Ky është projekt algoritmik me modele të thjeshtuara në rrjetë, jo
+parashikues i strukturës biologjike reale të një proteine.
 
 ## Si funksionon modeli HP
 
@@ -32,7 +34,17 @@ kandidate duhet:
 
 Modeli jep energji negative për kontaktet mes aminoacideve `H` që janë
 fqinje në rrjetë, por jo pasuese në sekuencë. Sa më shumë kontakte të tilla,
-aq më e ulët energjia dhe aq më i mirë rezultati sipas këtij modeli.
+aq më e ulët energjia dhe aq më i mirë rezultati sipas këtij modeli:
+
+```text
+E(S) = -epsilon * C_HH(S)
+```
+
+`C_HH` është numri i çifteve H-H jo të njëpasnjëshme që janë fqinje në
+rrjetë; `epsilon` është pesha pozitive e kontaktit (në CLI jepet si vlerë
+negative me `--hh-energy`). Përplasjet nuk marrin energji: strukturat e
+mbivendosura refuzohen si të pavlefshme. Kjo e bën kufizimin e vetë-shmangies
+kusht të fortë, jo zgjidhje të pranueshme me penalitet.
 
 ## Algoritmet
 
@@ -43,7 +55,8 @@ skaji, qosheje ose crankshaft. Pranon gjithmonë një ndryshim që e ul energjin
 ndonjëherë pranon edhe një ndryshim më të keq, me probabilitet që zvogëlohet
 ndërsa temperatura ftohet. Kjo e ndihmon të dalë nga minimumet lokale.
 Programi ruan strukturën më të mirë të gjetur, edhe nëse gjendja e fundit
-është më e keqe.
+është më e keqe. Në mënyrën 3D, lëvizja lokale rrotullon një pjesë të zinxhirit
+rreth një boshti të rrjetës kubike.
 
 ### Genetic Algorithm (GA)
 
@@ -51,16 +64,54 @@ GA punon me një popullatë strukturash kandidate. Zgjedh strukturat me energji
 më të mirë si prindër, i bashkon përmes crossover-it dhe ndryshon disa hapa
 me mutacion. Kandidatët e pavlefshëm, për shembull ata që mbivendosen,
 refuzohen. Elitizmi ruan disa nga zgjidhjet më të mira në gjeneratën pasuese.
+Në 3D, gjenomi përbëhet nga hapa në gjashtë drejtimet e mundshme të kubit.
 
 ### Algoritmi hibrid (GA + SA)
 
 Hibridi përdor GA-në për të eksploruar shumë struktura dhe SA-në për të
 përmirësuar lokalisht disa kandidatë premtues. Kështu kombinon kërkimin e
 popullatës me rregullimin hap pas hapi. GA dhe SA brenda hibridit ndajnë
-buxhetin e evaluimeve të atij ekzekutimi.
+buxhetin e evaluimeve të atij ekzekutimi. Në mënyrën 3D, së pari përdoret
+një pjesë e buxhetit për GA dhe pjesa e mbetur për rafinim me SA.
 
 Asnjë algoritëm nuk garanton gjetjen e optimumit global. Rezultatet varen nga
 sekuenca, seed-i dhe buxheti i evaluimeve.
+
+## Hapësira e kërkimit dhe kompleksiteti
+
+Për një zinxhir me `N` mbetje, numri i konfigurimeve të mundshme rritet
+eksponencialisht. Kufiri i sipërm i ecjeve vetë-shmangëse është
+`4 * 3^(N-2)` në 2D dhe `6 * 5^(N-2)` në 3D për `N >= 2` (hapi i parë ka
+respektivisht 4 ose 6 zgjedhje; kthimi i menjëhershëm ndalohet). Prandaj
+programi nuk i enumeron të gjitha strukturat.
+
+Reduktimi i hapësirës bëhet në disa nivele:
+
+- Zinxhiri krijohet si ecje vetë-shmangëse; pozicionet e zëna kontrollohen
+  gjatë ndërtimit dhe përplasja refuzohet para evaluimit të energjisë.
+- SA shqyrton fqinjë të arritshëm me lëvizje lokale, jo të gjitha strukturat.
+  Propozimet e pavlefshme refuzohen dhe gjendjet e përsëritura mund të
+  shmangen.
+- GA ka popullatë të kufizuar, elitizëm dhe buxhet të përbashkët vlerësimesh;
+  kandidatë të pavlefshëm, dublikatë dhe simetri mund të eliminohen.
+- Buxheti `--max-evaluations` kufizon numrin e vlerësimeve të energjisë.
+  Kufiri opsional `--time-limit` ndalon ekzekutimin sipas kohës.
+
+Kompleksitetet e mëposhtme janë për një strukturë me `N` mbetje dhe `B`
+evaluime të vlefshme; një evaluim energjie/validimi kushton `O(N)`:
+
+| Algoritmi | Koha | Memoria shtesë | Arsyeja |
+|---|---:|---:|---|
+| SA | `O(BN)` | `O(N)` | Mban gjendjen aktuale dhe më të mirën; çdo lëvizje lokale dhe energji kontrollon zinxhirin. |
+| GA | `O(BN)` zakonisht | `O(PN)` | `P` është madhësia e popullatës; dekodimi dhe vlerësimi i kandidatëve janë linearë. Refuzimet e shumta mund ta rrisin kohën, por tentativat e pasardhësve kufizohen. |
+| Hybrid GA+SA | `O(BN)` zakonisht | `O(PN)` | Buxheti ndahet mes GA-së dhe rafinimit SA; ruan popullatën dhe kandidatin më të mirë. |
+
+Këto janë kufij praktikë për implementimin, jo garanci për optimumin global.
+Në eksperimentet 2D maten veçmas evaluimet, propozimet e vlefshme/të
+pavlefshme, koha, memoria e gjurmuar, energjia dhe përparimi gjatë kërkimit.
+Web-i shfaq përqindjen e kandidatëve të pavlefshëm; kjo është masë empirike
+e refuzimit të propozimeve, jo përqindje e saktë e të gjitha konfigurimeve
+teorike të eliminuara.
 
 ## Nisja në Windows PowerShell
 
@@ -115,6 +166,24 @@ Për kufi kohe dhe ruajtje të vizatimit si PNG:
 python -m hp_folding.cli --sequence ACDE --algorithm hybrid --max-evaluations 200 --time-limit 30 --seed 42 --png results\fold.png
 ```
 
+Për parametrin e energjisë H-H dhe kufizime strukturore 2D:
+
+```powershell
+python -m hp_folding.cli --sequence ACDEFG --algorithm all --hh-energy -2 --constraints constraints.json
+```
+
+`constraints.json` përdor indekse zero-based; çelësat janë `fixed_contacts`
+(çifte mbetjesh jo të njëpasnjëshme), `forbidden_positions` (koordinata 2D)
+dhe `fixed_directions` (hapa `R`, `L`, `U` ose `D`). Për shembull:
+
+```json
+{
+  "fixed_contacts": [[0, 4]],
+  "forbidden_positions": [[2, 1]],
+  "fixed_directions": {"0": "R"}
+}
+```
+
 Kur përdoret `all`, terminali shfaq strukturat me aminoacide dhe me H/P për
 secilin algoritëm, si dhe tabelën krahasuese.
 
@@ -132,29 +201,47 @@ Faqja lejon të:
 
 - shkruash një sekuencë aminoacidesh ose zgjedhësh gjatësinë për sekuencë
   rastësore;
+- zgjedhësh modelin 2D katror ose modelin real 3D në rrjetë kubike;
 - zgjedhësh SA, GA, Hybrid ose të gjithë algoritmet;
 - caktosh maksimumin e evaluimeve dhe seed-in;
-- shohësh strukturat 2D me aminoacide dhe me H/P;
-- krahasosh energjinë, evaluimet, kohën dhe memorien në tabelën përmbledhëse.
+- shohësh strukturat me aminoacide dhe me H/P; pamja 3D rrotullohet me
+  tërheqje të mausit dhe zmadhohet me rrotën;
+- krahasosh energjinë, kandidatët e vlefshëm/të pavlefshëm, evaluimet,
+  kohën dhe memorien në tabelën përmbledhëse.
 
 Për tabelën krahasuese zgjidh **Të gjithë (SA, GA, Hybrid)**. Serveri ndalet
-me `Ctrl+C`. XAMPP nuk nevojitet për këtë faqe lokale.
+me `Ctrl+C`. XAMPP nuk nevojitet për këtë faqe lokale. Edhe në 3D shfaqen
+numërimet e kandidatëve dhe memoria e gjurmuar.
 
 ## Eksperimentet dhe testet
 
-Runner-i opsional ekzekuton testet e përsëritura për SA, GA dhe Hybrid, dhe
-ruan rezultatet në folderin `results`:
+Runner-i ekzekuton raste sintetike dhe prefikse proteinash reale në gjatësi
+8, 12, 16, 20 dhe 30, me 10 seed-e për secilin algoritëm (1,200 ekzekutime
+me konfigurimin standard). CSV-të përmbajnë të dhënat për çdo ekzekutim dhe
+përmbledhjet. Pastaj analiza prodhon grafikë për energjinë, kohën, memorien,
+konvergjencën, kandidatët e vlefshëm/pavlefshëm dhe krahasimin sipas rastit:
 
 ```powershell
 $env:PYTHONPATH = "src"
 python -m hp_folding.experiment_runner
-```
-
-Analiza e CSV-ve të gjeneruara:
-
-```powershell
 python -m hp_folding.experiment_analysis results\experiment_runs.csv --output-dir results\analysis
 ```
+
+Grafikët gjenden te `results\analysis\plots\`; tabelat CSV te
+`results\analysis\`. Përdorimi i disa gjatësive dhe seed-eve ndihmon të
+krahasohet cilësia dhe kostoja praktike. Për studim të ndikimit të buxhetit
+përdor:
+
+```powershell
+python -m hp_folding.experiment_runner --budget-study
+```
+
+Ekzekutimi i plotë i studimit të buxhetit është i madh; për kontroll të shpejtë
+ekzekuto `python -m hp_folding.experiment_runner --budget-study --smoke-test`.
+Rezultatet 3D nuk përfshihen ende në runner-in e eksperimenteve dhe grafikët
+e shkallëzimit; 3D mund të provohet dhe krahasohet në faqen web. Tabela web
+tregon energjinë, numrin e kandidatëve të gjeneruar/të vlefshëm/të
+pavlefshëm, evaluimet, kohën dhe memorien e gjurmuar.
 
 Për të ekzekutuar testet:
 
@@ -172,6 +259,7 @@ python -m unittest discover -s tests -v
 - `src\hp_folding\simulated_annealing.py` — algoritmi SA.
 - `src\hp_folding\genetic_algorithm.py` — algoritmi GA.
 - `src\hp_folding\hybrid_optimizer.py` — algoritmi hibrid.
+- `src\hp_folding\optimizer_3d.py` — strukturat, energjia dhe algoritmet 3D.
 - `src\hp_folding\cli.py` — programi për terminal.
 - `src\hp_folding\webapp.py` dhe `web.html` — serveri dhe ndërfaqja web.
 - `src\hp_folding\experiment_runner.py` — ekzekutimi i eksperimenteve.

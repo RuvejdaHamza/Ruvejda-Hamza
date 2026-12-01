@@ -16,6 +16,7 @@ class EvaluationBudget:
     evaluations: int = 0
 
     def __post_init__(self) -> None:
+        # Kontrollon vlefshmërinë e kufirit dhe numrit fillestar të vlerësimeve.
         if type(self.limit) is not int or self.limit < 1:
             raise ValueError("limit must be a positive integer.")
         if type(self.evaluations) is not int or not 0 <= self.evaluations <= self.limit:
@@ -23,9 +24,11 @@ class EvaluationBudget:
 
     @property
     def exhausted(self) -> bool:
+        # Tregon nëse është shpenzuar i gjithë buxheti i vlerësimeve.
         return self.evaluations >= self.limit
 
     def try_consume(self) -> bool:
+        # Rezervon një vlerësim nëse ka ende buxhet të lirë.
         """Reserve one evaluation, returning False when the budget is spent."""
         if self.exhausted:
             return False

@@ -7,12 +7,15 @@ import json
 from pathlib import Path
 import random
 import sys
+import threading
+import tracemalloc
 from typing import Any
 from urllib.parse import urlparse
 
 from .cli import run_algorithm
 from .genetic_algorithm import GeneticAlgorithmResult
 from .hybrid_optimizer import HybridResult
+from .optimizer_3d import run_3d_algorithm
 from .sequence_processing import process_sequence
 from .simulated_annealing import SimulatedAnnealingResult
 
@@ -25,9 +28,11 @@ _ALGORITHMS = {
     "all": "all",
 }
 _PAGE_PATH = Path(__file__).with_name("web.html")
+_OPTIMIZER_LOCK = threading.Lock()
 
 
 def run_web_fold(request: Any) -> dict[str, Any]:
+    # Kontrollon kërkesën web dhe kthen rezultatet e palosjes në JSON.
     """Validate a web request, run selected optimizers, and return JSON data."""
     if not isinstance(request, dict):
         raise ValueError("Kërkesa duhet të jetë objekt JSON.")
@@ -62,16 +67,58 @@ def run_web_fold(request: Any) -> dict[str, Any]:
     seed = request.get("seed", 0)
     if type(seed) is not int:
         raise ValueError("Seed duhet të jetë numër i plotë.")
+    dimension = request.get("dimension", "2d")
+    if not isinstance(dimension, str) or dimension not in ("2d", "3d"):
+        raise ValueError("Dimensioni duhet të jetë 2d ose 3d.")
 
     algorithm_names = ("sa", "ga", "hybrid") if algorithm == "all" else (algorithm,)
     results = []
     for selected_algorithm in algorithm_names:
-        record = run_algorithm(
-            selected_algorithm,
-            sequence,
-            max_evaluations=max_evaluations,
-            seed=seed,
-        )
+        with _OPTIMIZER_LOCK:
+            if dimension == "3d":
+                if tracemalloc.is_tracing():
+                    raise RuntimeError(
+                        "Cannot measure peak memory while tracemalloc is already active."
+                    )
+                tracemalloc.start()
+                try:
+                    record_3d = run_3d_algorithm(
+                        selected_algorithm,
+                        sequence.hp_sequence,
+                        max_evaluations=max_evaluations,
+                        seed=seed,
+                    )
+                    _, peak_memory = tracemalloc.get_traced_memory()
+                finally:
+                    tracemalloc.stop()
+                results.append(
+                    {
+                        "algorithm": record_3d.algorithm,
+                        "status": record_3d.status,
+                        "error": None,
+                        "final_energy": record_3d.final_energy,
+                        "best_energy": record_3d.best_energy,
+                        "termination": record_3d.termination,
+                        "runtime_seconds": record_3d.runtime_seconds,
+                        "energy_evaluations": record_3d.energy_evaluations,
+                        "peak_memory_bytes": peak_memory,
+                        "generated_candidates": record_3d.generated_candidates,
+                        "valid_candidates": record_3d.valid_candidates,
+                        "invalid_candidates": record_3d.invalid_candidates,
+                        "coordinates": [
+                            list(coordinate)
+                            for coordinate in record_3d.structure.coordinates
+                        ],
+                    }
+                )
+                continue
+
+            record = run_algorithm(
+                selected_algorithm,
+                sequence,
+                max_evaluations=max_evaluations,
+                seed=seed,
+            )
         result = record.result
         if isinstance(result, SimulatedAnnealingResult):
             final_energy = result.final_energy
@@ -94,6 +141,9 @@ def run_web_fold(request: Any) -> dict[str, Any]:
                 "runtime_seconds": record.runtime_seconds,
                 "energy_evaluations": record.energy_evaluations,
                 "peak_memory_bytes": record.peak_memory_bytes,
+                "generated_candidates": record.generated_candidates,
+                "valid_candidates": record.valid_candidates,
+                "invalid_candidates": record.invalid_candidates,
                 "coordinates": (
                     None
                     if result is None
@@ -103,6 +153,7 @@ def run_web_fold(request: Any) -> dict[str, Any]:
         )
 
     return {
+        "dimension": dimension,
         "amino_acid_sequence": sequence.amino_acid_sequence,
         "hp_sequence": sequence.hp_sequence,
         "residue_mapping": [
@@ -124,6 +175,7 @@ class _WebHandler(BaseHTTPRequestHandler):
     server_version = "HPFoldingWeb/1.0"
 
     def do_GET(self) -> None:
+        # Shërben faqen web për kërkesën GET.
         if urlparse(self.path).path not in ("/", "/index.html"):
             self.send_error(404)
             return
@@ -139,6 +191,7 @@ class _WebHandler(BaseHTTPRequestHandler):
         self.wfile.write(page)
 
     def do_POST(self) -> None:
+        # Përpunon kërkesën API dhe kthen rezultatet JSON.
         if urlparse(self.path).path != "/api/fold":
             self.send_error(404)
             return
@@ -154,6 +207,7 @@ class _WebHandler(BaseHTTPRequestHandler):
         self._send_json(response)
 
     def _send_json(self, document: dict[str, Any], status: int = 200) -> None:
+        # Dërgon përgjigjen JSON me kodin përkatës HTTP.
         body = json.dumps(document, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -162,10 +216,12 @@ class _WebHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def log_message(self, format: str, *args: Any) -> None:
+        # Regjistron kërkesat HTTP në daljen standarde të serverit.
         sys.stderr.write("%s - %s\n" % (self.address_string(), format % args))
 
 
 def main() -> None:
+    # Nis serverin lokal të ndërfaqes web.
     address = ("127.0.0.1", 8000)
     server = ThreadingHTTPServer(address, _WebHandler)
     print(f"HP folding web app: http://{address[0]}:{address[1]}")

@@ -36,6 +36,7 @@ class MoveStatistics:
     _lock: Lock = field(default_factory=Lock, repr=False, compare=False)
 
     def record(self, move: MoveName, accepted: bool) -> None:
+        # Regjistron një përpjekje lëvizjeje dhe rezultatin e saj.
         with self._lock:
             self.attempted += 1
             outcome = "accepted" if accepted else "rejected"
@@ -49,6 +50,7 @@ class MoveStatistics:
             self.by_move[move][outcome] += 1
 
     def snapshot(self) -> dict[str, object]:
+        # Kthen kopje të statistikave aktuale të lëvizjeve.
         with self._lock:
             return {
                 "attempted": self.attempted,
@@ -62,10 +64,12 @@ class MoveStatistics:
             }
 
     def record_duplicate(self) -> None:
+        # Numëron kandidatët që përsërisin një strukturë ekzistuese.
         with self._lock:
             self.duplicate_candidates += 1
 
     def record_restricted_opportunities(self, count: int) -> None:
+        # Regjistron lëvizjet që mungojnë për shkak të kufizimeve.
         if count < 0:
             raise ValueError("count must be non-negative.")
         with self._lock:
@@ -76,6 +80,7 @@ def _require_valid_source(
     structure: ProteinStructure,
     constraints: StructureConstraints | None = None,
 ) -> set[Coordinate]:
+    # Verifikon strukturën burimore para lëvizjes.
     result = validate_structure(structure, constraints=constraints)
     if not result.valid:
         raise StructureError(
@@ -90,6 +95,7 @@ def _candidate_or_reject(
     statistics: MoveStatistics | None,
     constraints: StructureConstraints | None = None,
 ) -> ProteinStructure | None:
+    # Kontrollon strukturën e propozuar dhe refuzon përplasjet.
     candidate = ProteinStructure(tuple(coordinates))
     result = validate_structure(candidate, constraints=constraints)
     if not result.valid:
@@ -109,6 +115,7 @@ def end_move(
     *,
     constraints: StructureConstraints | None = None,
 ) -> ProteinStructure | None:
+    # Zhvendos një mbetje skajore te një pozicion fqinj i lirë.
     """Move one terminal residue to a specified free neighbor of its anchor.
 
     `residue_index` is zero-based and must identify the first or last residue.
@@ -154,6 +161,7 @@ def corner_move(
     *,
     constraints: StructureConstraints | None = None,
 ) -> ProteinStructure | None:
+    # Kthen një qoshe të zinxhirit në kulmin tjetër të katrorit.
     """Flip a 90-degree corner residue to the other corner of its unit square.
 
     `residue_index` is zero-based and must be an internal residue. The target is
@@ -187,6 +195,7 @@ def corner_move(
 def _crankshaft_proposals(
     structure: ProteinStructure, start_index: int
 ) -> list[tuple[Coordinate, Coordinate]]:
+    # Gjen konfigurime alternative për segmentin dy-mbetjesh.
     """Enumerate alternative two-residue paths between fixed chain anchors."""
     if (
         type(start_index) is not int
@@ -240,6 +249,7 @@ def crankshaft_move(
     *,
     constraints: StructureConstraints | None = None,
 ) -> ProteinStructure | None:
+    # Rirregullon dy mbetje të brendshme duke ruajtur skajet fikse.
     """Reconfigure two consecutive internal residues between fixed anchors.
 
     For the two selected residues, enumerate alternative ordered pairs of
@@ -269,6 +279,7 @@ def generate_neighborhood(
     constraints: StructureConstraints | None = None,
     deadline: float | None = None,
 ) -> tuple[ProteinStructure, ...]:
+    # Gjeneron fqinjët e vlefshëm dhe unikë me lëvizje lokale.
     """Return unique valid structures reachable by one supported local move.
 
     Every attempted endpoint target, internal corner flip, and alternative
@@ -293,6 +304,7 @@ def generate_neighborhood(
     )
 
     def retain(coordinates: list[Coordinate], move: MoveName) -> None:
+        # Ruaj kandidatin e vlefshëm nëse nuk është dublikatë.
         candidate = ProteinStructure(tuple(coordinates))
         validation = validate_structure(candidate, constraints=constraints)
         if not validation.valid:
@@ -312,6 +324,7 @@ def generate_neighborhood(
         candidates[key] = candidate
 
     def reject(move: MoveName) -> None:
+        # Regjistron propozimin e pavlefshëm ose të përsëritur.
         if statistics is not None:
             statistics.record(move, accepted=False)
 

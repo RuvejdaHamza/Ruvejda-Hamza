@@ -19,6 +19,7 @@ def calculate_energy(
     structure: ProteinStructure,
     epsilon: float = 1.0,
 ) -> EnergyResult:
+    # Kontrollon strukturën dhe llogarit energjinë e kontakteve H-H.
     """Calculate E = -epsilon * C_HH for a valid conformation.
 
     Each residue checks only its four lattice neighbors. The coordinate map
@@ -68,6 +69,7 @@ def _calculate_energy_validated(
     structure: ProteinStructure,
     epsilon: float,
 ) -> EnergyResult:
+    # Llogarit energjinë për strukturë tashmë të vlefshme.
     """Evaluate an already validated structure without repeating validation."""
     coordinate_to_index = {
         coordinate: index

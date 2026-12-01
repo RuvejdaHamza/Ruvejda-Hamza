@@ -117,6 +117,7 @@ class ExperimentAnalysisTests(unittest.TestCase):
         self.assertAlmostEqual(sa["mean_cpu_seconds"], 4.1 / 3)
         self.assertAlmostEqual(sa["mean_peak_memory_bytes"], 350 / 3)
         self.assertAlmostEqual(sa["candidate_validity_percentage"], 23 / 30 * 100)
+        self.assertAlmostEqual(sa["candidate_rejection_percentage"], 7 / 30 * 100)
 
     def test_analysis_writes_all_requested_plots_and_tables(self):
         with tempfile.TemporaryDirectory() as output_dir:

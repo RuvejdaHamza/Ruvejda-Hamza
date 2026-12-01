@@ -10,6 +10,7 @@ from .structure import Coordinate, ProteinStructure, validate_structure
 
 
 def symmetry_key(structure: ProteinStructure) -> tuple[Coordinate, ...]:
+    # Krijon çelës që bashkon strukturat ekuivalente sipas simetrisë.
     """Return a translation/rotation/reflection invariant key for a chain.
 
     All eight symmetries of the square (the dihedral group D4) are considered.
@@ -28,6 +29,7 @@ def symmetry_key(structure: ProteinStructure) -> tuple[Coordinate, ...]:
 def _symmetry_key_validated(
     structure: ProteinStructure,
 ) -> tuple[Coordinate, ...]:
+    # Llogarit çelësin kanonik për strukturë të verifikuar.
     """Canonical key for a structure whose validity has already been checked."""
     if not structure.coordinates:
         return ()
@@ -60,6 +62,7 @@ def _symmetry_key_validated(
 
 
 def direction_key(structure: ProteinStructure) -> tuple[Coordinate, ...]:
+    # Kthen çelësin kanonik për përputhshmëri me drejtimet.
     """Compatibility alias for the canonical structure key."""
     return symmetry_key(structure)
 
@@ -90,6 +93,7 @@ class IncrementalEnergyTracker:
     def __init__(
         self, hp_sequence: str, structure: ProteinStructure, epsilon: float = 1.0
     ) -> None:
+        # Përgatit gjurmuesin e energjisë dhe regjistrin e pozicioneve të zëna.
         self.hp_sequence = "".join(hp_sequence.split()).upper()
         if not self.hp_sequence or set(self.hp_sequence) - {"H", "P"}:
             raise ValueError("hp_sequence must be non-empty and contain only H and P.")
@@ -121,13 +125,16 @@ class IncrementalEnergyTracker:
 
     @property
     def energy(self) -> float:
+        # Kthen energjinë aktuale të strukturës së gjurmuar.
         return self._energy
 
     @property
     def contact_count(self) -> int:
+        # Kthen numrin aktual të kontakteve H-H.
         return len(self._contacts)
 
     def _find_all_contacts(self) -> set[tuple[int, int]]:
+        # Gjen të gjitha kontaktet energjetike në strukturë.
         contacts: set[tuple[int, int]] = set()
         for index, (x, y) in enumerate(self.structure.coordinates):
             if self.hp_sequence[index] != "H":
@@ -143,15 +150,18 @@ class IncrementalEnergyTracker:
         return contacts
 
     def evaluate(self, candidate: ProteinStructure) -> EnergyDelta:
+        # Kontrollon dhe vlerëson një strukturë kandidate.
         return self._evaluate(candidate, validate=True)
 
     def evaluate_validated(self, candidate: ProteinStructure) -> EnergyDelta:
+        # Vlerëson kandidatin e vlefshëm me përditësim të energjisë.
         """Evaluate a candidate guaranteed valid by a trusted local operator."""
         return self._evaluate(candidate, validate=False)
 
     def _evaluate(
         self, candidate: ProteinStructure, *, validate: bool
     ) -> EnergyDelta:
+        # Llogarit ndryshimin e energjisë për lëvizjen e propozuar.
         if validate:
             validation = validate_structure(
                 candidate, expected_length=len(self.hp_sequence)
@@ -241,6 +251,7 @@ class IncrementalEnergyTracker:
         )
 
     def commit(self, candidate: ProteinStructure, delta: EnergyDelta) -> None:
+        # Zbaton ndryshimin e vlerësuar pas pranimit të kandidatit.
         """Commit a previously evaluated candidate after optimizer acceptance."""
         if delta._source_coordinates != self.structure.coordinates:
             raise ValueError("EnergyDelta was calculated from a different tracker state.")
@@ -266,6 +277,7 @@ class IncrementalEnergyTracker:
         self._energy = delta.energy
 
     def full_energy(self) -> EnergyResult:
+        # Rillogarit energjinë nga e para për kontroll të gjurmuesit.
         """Recompute energy from scratch for verification or periodic refresh."""
         self.full_evaluations += 1
         result = calculate_energy(self.hp_sequence, self.structure, self.epsilon)

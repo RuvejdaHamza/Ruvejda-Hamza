@@ -38,6 +38,7 @@ class SimulatedAnnealingConfig:
     seed: int | None = None
 
     def __post_init__(self) -> None:
+        # Kontrollon parametrat e ftohjes dhe kufijtë e algoritmit.
         if (
             isinstance(self.initial_temperature, bool)
             or not isinstance(self.initial_temperature, (int, float))
@@ -111,6 +112,7 @@ class SimulatedAnnealingResult:
 
 
 def acceptance_probability(delta_energy: float, temperature: float) -> float:
+    # Llogarit probabilitetin e pranimit sipas rregullit Metropolis.
     """Return the Metropolis probability for a proposed energy difference."""
     if not math.isfinite(delta_energy):
         raise ValueError("delta_energy must be finite.")
@@ -132,6 +134,7 @@ def run_simulated_annealing(
     constraints: StructureConstraints | None = None,
     deadline: float | None = None,
 ) -> SimulatedAnnealingResult:
+    # Kërkon strukturë më të mirë me ftohje graduale.
     """Optimize a valid initial structure with a geometric cooling schedule.
 
     The temperature used at iteration ``i`` is

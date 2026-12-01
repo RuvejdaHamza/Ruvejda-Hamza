@@ -50,6 +50,7 @@ class StructureConstraints:
     fixed_directions: Mapping[int, Direction | str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        # Normalizon dhe verifikon fushat e objektit gjatë krijimit.
         normalized_contacts: list[tuple[int, int]] = []
         for pair in self.fixed_contacts:
             if (
@@ -90,6 +91,7 @@ class StructureConstraints:
         object.__setattr__(self, "fixed_directions", normalized_directions)
 
     def validate_for_length(self, length: int) -> None:
+        # Kontrollon që indekset e kufizimeve i përkasin zinxhirit.
         """Reject constraints whose residue or step indices exceed the chain."""
         if type(length) is not int or length < 1:
             raise ValueError("Constraint validation requires a positive chain length.")
@@ -100,6 +102,7 @@ class StructureConstraints:
 
 
 def _check_deadline(deadline: float | None) -> None:
+    # Ndërpret llogaritjen kur kalohet afati kohor.
     if deadline is not None and perf_counter() >= deadline:
         raise TimeoutError("Optimization time limit reached.")
 
@@ -111,6 +114,7 @@ class ProteinStructure:
     coordinates: tuple[Coordinate, ...]
 
     def __post_init__(self) -> None:
+        # Normalizon dhe verifikon fushat e objektit gjatë krijimit.
         if isinstance(self.coordinates, tuple) and all(
             isinstance(point, tuple) and len(point) == 2 for point in self.coordinates
         ):
@@ -125,6 +129,7 @@ class ProteinStructure:
         directions: Iterable[Direction | str],
         start: Coordinate = (0, 0),
     ) -> ProteinStructure:
+        # Ndërton koordinatat e zinxhirit nga drejtimet relative.
         """Build coordinates cumulatively from N-1 relative directions."""
         _validate_coordinate(start, "start")
         coordinates = [start]
@@ -143,10 +148,12 @@ class ProteinStructure:
 
     @property
     def length(self) -> int:
+        # Kthen numrin e mbetjeve në strukturë.
         return len(self.coordinates)
 
     @property
     def directions(self) -> tuple[Direction, ...]:
+        # Rikthen drejtimet e lidhjeve dhe kontrollon hapat njësi.
         """Recover relative directions, raising if a bond is not a unit step."""
         result: list[Direction] = []
         vector_to_direction = {
@@ -165,6 +172,7 @@ class ProteinStructure:
         return tuple(result)
 
     def coordinate_to_residues(self) -> dict[Coordinate, tuple[int, ...]]:
+        # Lidh koordinatat e zëna me indekset e mbetjeve.
         """Map each occupied lattice coordinate to its 1-based residue indices."""
         indices: dict[Coordinate, list[int]] = {}
         for index, coordinate in enumerate(self.coordinates, start=1):
@@ -172,6 +180,7 @@ class ProteinStructure:
         return {coordinate: tuple(items) for coordinate, items in indices.items()}
 
     def format_text(self) -> str:
+        # Formon paraqitje tekstuale të koordinatave të strukturës.
         """Return a readable residue-index-to-coordinate representation."""
         if not self.coordinates:
             return "ProteinStructure(length=0, residues=[])"
@@ -182,6 +191,7 @@ class ProteinStructure:
         return f"ProteinStructure(length={self.length}, residues=[{residues}])"
 
     def __str__(self) -> str:
+        # Kthen përfaqësimin tekstual të objektit të strukturës.
         return self.format_text()
 
 
@@ -203,6 +213,7 @@ class ValidationStatistics:
     _lock: Lock = field(default_factory=Lock, repr=False, compare=False)
 
     def record(self, result: ValidationResult) -> None:
+        # Regjistron rezultatin e validimit të strukturës.
         with self._lock:
             self.total += 1
             if result.valid:
@@ -214,6 +225,7 @@ class ValidationStatistics:
                 self.issue_counts[category] += 1
 
     def snapshot(self) -> dict[str, int | dict[str, int]]:
+        # Kthen kopje të numërimeve të validimit.
         with self._lock:
             return {
                 "total": self.total,
@@ -224,6 +236,7 @@ class ValidationStatistics:
 
 
 def _validate_coordinate(coordinate: object, label: str) -> None:
+    # Kontrollon formatin dhe vlerat e koordinatës.
     if (
         not isinstance(coordinate, (tuple, list))
         or len(coordinate) != 2
@@ -241,6 +254,7 @@ def validate_structure(
     *,
     constraints: StructureConstraints | None = None,
 ) -> ValidationResult:
+    # Kontrollon gjatësinë, lidhjet, koordinatat dhe vetë-shmangien.
     """Check coordinate shape, expected length, connectivity, and self-avoidance."""
     issues: list[str] = []
     coordinates = structure.coordinates
@@ -363,6 +377,7 @@ def generate_random_valid_structure(
     constraints: StructureConstraints | None = None,
     deadline: float | None = None,
 ) -> ProteinStructure:
+    # Gjeneron ecje vetë-shmangëse me kthim pas kur bllokohet.
     """Generate a self-avoiding walk using randomized depth-first backtracking.
 
     Raises StructureError with the search limits if it cannot construct a

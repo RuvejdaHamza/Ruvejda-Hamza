@@ -50,6 +50,37 @@ class WebAppTests(unittest.TestCase):
                 self.assertIn("energy_evaluations", result)
                 self.assertIn("runtime_seconds", result)
                 self.assertIn("peak_memory_bytes", result)
+                self.assertIn("generated_candidates", result)
+                self.assertEqual(
+                    result["generated_candidates"],
+                    result["valid_candidates"] + result["invalid_candidates"],
+                )
+
+    def test_web_request_can_run_and_return_a_true_3d_structure(self):
+        response = run_web_fold(
+            {
+                "sequence": "ACDE",
+                "dimension": "3d",
+                "algorithm": "ga",
+                "max_evaluations": 12,
+                "seed": 12,
+            }
+        )
+
+        self.assertEqual(response["dimension"], "3d")
+        self.assertEqual(len(response["results"][0]["coordinates"]), 4)
+        self.assertTrue(
+            all(
+                len(coordinate) == 3
+                for coordinate in response["results"][0]["coordinates"]
+            )
+        )
+        self.assertGreaterEqual(response["results"][0]["peak_memory_bytes"], 0)
+        self.assertEqual(
+            response["results"][0]["generated_candidates"],
+            response["results"][0]["valid_candidates"]
+            + response["results"][0]["invalid_candidates"],
+        )
 
     def test_fold_request_generates_requested_sequence_length(self):
         response = run_web_fold(
@@ -71,6 +102,7 @@ class WebAppTests(unittest.TestCase):
             {"length": 0},
             {"sequence": "ACX"},
             {"sequence": "ACDE", "algorithm": []},
+            {"sequence": "ACDE", "dimension": "4d"},
             {"sequence": "ACDE", "max_evaluations": True},
         )
         for request in invalid_requests:

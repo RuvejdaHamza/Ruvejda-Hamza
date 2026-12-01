@@ -45,6 +45,7 @@ class GeneticAlgorithmConfig:
     seed: int | None = None
 
     def __post_init__(self) -> None:
+        # Kontrollon parametrat e konfigurimit të algoritmit gjenetik.
         for name in (
             "population_size",
             "max_generations",
@@ -137,6 +138,7 @@ def _decode(
     counters: _Counters,
     constraints: StructureConstraints | None = None,
 ) -> ProteinStructure | None:
+    # Ndërton ecjen e proteinës dhe ndalon në përplasje.
     """Build a walk and stop immediately when a coordinate is revisited."""
     coordinates = [(0, 0)]
     occupied = {(0, 0)}
@@ -178,6 +180,7 @@ def _evaluate_genome(
     evaluation_budget: EvaluationBudget | None = None,
     constraints: StructureConstraints | None = None,
 ) -> _Candidate | None:
+    # Dekodon, kontrollon dhe vlerëson energjinë e gjenomit.
     counters.generated += 1
     if len(genome) != len(hp_sequence) - 1:
         counters.invalid += 1
@@ -212,6 +215,7 @@ def _tournament_select(
     tournament_size: int,
     rng: random.Random,
 ) -> _Candidate:
+    # Zgjedh prindin më të mirë nga kandidatët e turneut.
     contestants = rng.sample(population, tournament_size)
     return min(contestants, key=lambda candidate: candidate.energy)
 
@@ -221,6 +225,7 @@ def _crossover(
     parent_b: tuple[Direction, ...],
     rng: random.Random,
 ) -> tuple[Direction, ...]:
+    # Kryen kryqëzimin e gjenomeve në një pikë ndarjeje.
     """Single-point direction-string crossover; feasibility is checked later."""
     if len(parent_a) != len(parent_b):
         raise ValueError("Parent genomes must have equal lengths.")
@@ -235,6 +240,7 @@ def _mutate(
     mutation_rate: float,
     rng: random.Random,
 ) -> tuple[Direction, ...]:
+    # Ndryshon rastësisht drejtimet e përzgjedhura të gjenomit.
     """Independently replace selected directions with one of the four moves."""
     directions = tuple(DIRECTION_VECTORS)
     mutated = list(genome)
@@ -250,6 +256,7 @@ def _make_offspring_genome(
     config: GeneticAlgorithmConfig,
     rng: random.Random,
 ) -> tuple[Direction, ...]:
+    # Krijon pasardhës duke bashkuar dhe mutuar prindërit.
     parent_a = _tournament_select(population, config.tournament_size, rng)
     parent_b = _tournament_select(population, config.tournament_size, rng)
     if rng.random() < config.crossover_rate:
@@ -260,6 +267,7 @@ def _make_offspring_genome(
 
 
 def _diversity(population: list[_Candidate]) -> float:
+    # Mat pjesën e gjenomeve të ndryshme në popullatë.
     """Fraction of distinct genomes in the current population."""
     return len({candidate.genome for candidate in population}) / len(population)
 
@@ -274,6 +282,7 @@ def run_genetic_algorithm(
     constraints: StructureConstraints | None = None,
     deadline: float | None = None,
 ) -> GeneticAlgorithmResult:
+    # Ekzekuton algoritmin gjenetik dhe kthen kandidatin më të mirë.
     """Run a minimization GA, rejecting invalid offspring with bounded retries.
 
     Fitness is represented by energy directly, so tournament selection chooses

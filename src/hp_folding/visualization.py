@@ -42,6 +42,7 @@ _REQUIRED_RUN_COLUMNS = {
 
 
 def _is_true(value: object) -> bool:
+    # Interpreton vlerën logjike të lexuar nga rezultatet.
     if isinstance(value, (bool, np.bool_)):
         return bool(value)
     if isinstance(value, str):
@@ -56,6 +57,7 @@ def _is_true(value: object) -> bool:
 
 
 def _check_run_columns(runs: pd.DataFrame) -> None:
+    # Kontrollon që tabela e ekzekutimeve ka kolonat e nevojshme.
     if not isinstance(runs, pd.DataFrame):
         raise TypeError("runs must be a pandas DataFrame.")
     missing = sorted(_REQUIRED_RUN_COLUMNS - set(runs.columns))
@@ -70,6 +72,7 @@ def select_algorithm_runs(
     case_id: str,
     replicate: int | None = None,
 ) -> pd.DataFrame:
+    # Zgjedh ekzekutimet e vlefshme për krahasimin e algoritmeve.
     """Select actual valid run records for a three-algorithm comparison.
 
     With no replicate specified, choose each algorithm's lowest-energy
@@ -122,6 +125,7 @@ def select_algorithm_runs(
 
 
 def _structure_from_run(row: Any) -> tuple[ProteinStructure, EnergyResult]:
+    # Rikrijon strukturën nga të dhënat e ekzekutimit.
     try:
         details = json.loads(row.details_json)
         directions = details["best_directions"]
@@ -163,6 +167,7 @@ def find_hh_contacts(
     hp_sequence: str,
     structure: ProteinStructure,
 ) -> tuple[tuple[int, int], ...]:
+    # Gjen çiftet H-H kontaktuese dhe jo të njëpasnjëshme.
     """Return one-based residue-index pairs for non-consecutive H-H contacts."""
     if not isinstance(hp_sequence, str):
         raise TypeError("hp_sequence must be a string containing only H and P.")
@@ -189,6 +194,7 @@ def find_hh_contacts(
 
 
 def _legend_handles() -> tuple[Patch | Line2D, ...]:
+    # Përgatit elementet e shpjegimit për grafikun.
     return (
         Patch(
             facecolor=_HYDROPHOBIC_COLOR,
@@ -221,6 +227,7 @@ def plot_protein_structure(
     epsilon: float = 1.0,
     limits: tuple[float, float, float, float] | None = None,
 ) -> EnergyResult:
+    # Vizaton strukturën e vlefshme në rrjetën katrore.
     """Draw a validated structure on an equal-scale square-lattice grid."""
     if not isinstance(sequence, str):
         raise TypeError("sequence must be a string.")
@@ -313,6 +320,7 @@ def plot_algorithm_comparison(
     replicate: int | None = None,
     output_path: str | Path | None = None,
 ) -> tuple[Figure, pd.DataFrame]:
+    # Vizaton strukturat më të mira për krahasimin e algoritmeve.
     """Compare actual saved best structures for all algorithms on one case.
 
     By default, each algorithm's best valid run across replicates is selected.
@@ -412,6 +420,7 @@ def plot_algorithm_comparison(
 
 
 def main() -> None:
+    # Lexon rezultatet dhe krijon vizualizimet e kërkuara.
     parser = argparse.ArgumentParser(
         description="Plot actual saved HP-folding structures from run CSV data."
     )

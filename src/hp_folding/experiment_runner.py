@@ -123,6 +123,7 @@ class ExperimentCase:
     source_version: str | None = None
 
     def __post_init__(self) -> None:
+        # Kontrollon se rasti eksperimental ka sekuencë dhe gjatësi të përputhshme.
         if not self.case_id:
             raise ValueError("case_id must not be empty.")
         if type(self.length) is not int or self.length < 1:
@@ -136,6 +137,7 @@ class ExperimentCase:
 
 
 def build_experiment_cases() -> tuple[ExperimentCase, ...]:
+    # Ndërton rastet sintetike dhe proteinat provë për gjatësitë e zgjedhura.
     """Build 20 synthetic and 20 UniProt-derived prefix test cases."""
     cases: list[ExperimentCase] = []
     for length in PROTEIN_LENGTHS:
@@ -183,6 +185,7 @@ def build_experiment_cases() -> tuple[ExperimentCase, ...]:
 
 
 def build_budget_study_cases() -> tuple[ExperimentCase, ...]:
+    # Ndërton rastet për studimin e ndikimit të buxhetit.
     """Build 20 synthetic and 20 real-protein prefix cases for the study."""
     cases: list[ExperimentCase] = []
     for length in BUDGET_STUDY_LENGTHS:
@@ -235,6 +238,7 @@ def derive_seed(
     algorithm: str,
     replicate: int,
 ) -> int:
+    # Krijon seed të riprodhueshëm për rastin dhe algoritmin.
     """Derive a stable 32-bit seed independent of Python's hash randomization."""
     if type(root_seed) is not int or root_seed < 0:
         raise ValueError("root_seed must be a non-negative integer.")
@@ -254,6 +258,7 @@ def _algorithm_config(
     GeneticAlgorithmConfig,
     HybridConfig,
 ]:
+    # Përgatit konfigurimet dhe buxhetin për algoritmet.
     sa_config = SimulatedAnnealingConfig(
         initial_temperature=10.0,
         cooling_rate=0.995,
@@ -289,6 +294,7 @@ def _algorithm_config(
 
 
 def _history(result: object, name: str) -> list[float]:
+    # Nxjerr historikun numerik nga rezultati i algoritmit.
     value = getattr(result, name, ())
     return [float(item) for item in value]
 
@@ -298,6 +304,7 @@ def _capture_run_measurements(
     start_cpu: float,
     baseline_memory: int,
 ) -> tuple[float, float, int]:
+    # Mat kohën reale, kohën CPU dhe memorien e ekzekutimit.
     _, peak_memory = tracemalloc.get_traced_memory()
     return (
         time.perf_counter() - start_wall,
@@ -310,6 +317,7 @@ def _convergence_evaluations(
     result: object,
     best_energy: float,
 ) -> int:
+    # Gjen vlerësimin kur u arrit energjia më e mirë.
     energy_history = _history(result, "best_energy_history")
     evaluation_history = tuple(
         int(value)
@@ -334,6 +342,7 @@ def _run_one(
     energy_budget: int,
     population_size: int,
 ) -> dict[str, object]:
+    # Ekzekuton një algoritëm për një rast e seed të caktuar dhe regjistron matjet.
     seed = derive_seed(root_seed, case.case_id, algorithm, replicate)
     rng = random.Random(seed)
     budget = EvaluationBudget(energy_budget)
@@ -612,6 +621,7 @@ def _run_one(
 
 
 def summarize_results(runs: pd.DataFrame) -> pd.DataFrame:
+    # Përmbledh rezultatet sipas rastit dhe algoritmit pa fshehur dështimet.
     """Aggregate run-level outcomes by case and algorithm without hiding failures."""
     if runs.empty:
         return pd.DataFrame(
@@ -656,6 +666,7 @@ def run_experiments(
     population_size: int = 20,
     output_dir: str | Path = "results",
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
+    # Ekzekuton grupin kryesor të eksperimenteve dhe ruan rezultatet.
     """Run all algorithms and export run-level and summary CSV files.
 
     The common budget counts objective evaluations, including initial scoring.
@@ -712,6 +723,7 @@ def export_results(
     summary: pd.DataFrame,
     output_dir: str | Path = "results",
 ) -> tuple[Path, Path]:
+    # Shkruan ekzekutimet dhe përmbledhjet në skedarë CSV.
     """Write all individual runs and grouped summaries as UTF-8 CSV files."""
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
@@ -732,6 +744,7 @@ def run_budget_sensitivity_study(
     output_dir: str | Path | None = None,
     smoke_test: bool = False,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
+    # Ekzekuton provat me buxhete të ndryshme dhe krijon analizën.
     """Run the budget-sensitivity matrix and save measured CSVs and plots.
 
     Full defaults are 40 cases, four objective-evaluation budgets, ten seeded
@@ -840,6 +853,7 @@ def run_budget_sensitivity_study(
 
 
 def main(argv: list[str] | None = None) -> None:
+    # Zgjedh studimin dhe nis ekzekutimet nga komandat CLI.
     """Run the primary experiment by default or the optional budget study."""
     parser = argparse.ArgumentParser(
         description="Run protein-folding experiments with reproducible budgets."

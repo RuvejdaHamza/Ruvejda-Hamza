@@ -74,6 +74,8 @@
     .fold-panel { min-width: 0; padding: 14px; border-radius: 12px; background: #f7f9fc; }
     .fold-panel h3 { margin: 0 0 8px; font-size: .98rem; }
     .fold-panel svg { display: block; width: 100%; min-height: 220px; }
+    .fold-panel canvas { display: block; width: 100%; height: 280px; touch-action: none; cursor: grab; }
+    .fold-panel canvas:active { cursor: grabbing; }
     .comparison { overflow-x: auto; margin-top: 20px; }
     .comparison h2 { margin: 0 0 12px; }
     table { width: 100%; border-collapse: collapse; background: white; }
@@ -101,7 +103,7 @@
 <body>
   <header>
     <h1>Palosja e proteinave</h1>
-    <p>Modeli 2D HP · zgjedh sekuencën dhe algoritmin, pastaj krahaso strukturat.</p>
+    <p>Modeli HP në rrjetë 2D ose 3D · zgjedh sekuencën dhe algoritmin.</p>
   </header>
   <main>
     <section class="panel" aria-labelledby="input-title">
@@ -116,6 +118,13 @@
           <div>
             <label for="length">Gjatësia për gjenerim rastësor</label>
             <input id="length" name="length" type="number" min="1" max="200" placeholder="p.sh. 8">
+          </div>
+          <div>
+            <label for="dimension">Dimensioni i modelit</label>
+            <select id="dimension" name="dimension">
+              <option value="2d">2D (rrjetë katrore)</option>
+              <option value="3d">3D (rrjetë kubike)</option>
+            </select>
           </div>
           <div>
             <label for="algorithm">Algoritmi</label>
@@ -135,7 +144,7 @@
             <input id="seed" name="seed" type="number" step="1" value="42" required>
           </div>
           <div class="wide">
-            <button id="submit" type="submit">Gjenero palosjen 2D</button>
+            <button id="submit" type="submit">Gjenero palosjen</button>
           </div>
         </div>
       </form>
@@ -148,9 +157,11 @@
     const form = document.querySelector("#fold-form");
     const sequenceField = document.querySelector("#sequence");
     const lengthField = document.querySelector("#length");
+    const dimensionField = document.querySelector("#dimension");
     const message = document.querySelector("#message");
     const results = document.querySelector("#results");
     const summary = document.querySelector("#summary");
+    const viewCache = new Map();
     const algorithmLabels = {
       simulated_annealing: "Simulated Annealing (SA)",
       genetic_algorithm: "Genetic Algorithm (GA)",
@@ -206,6 +217,161 @@
       });
     }
 
+    function findReadableView(coordinates, width) {
+      const key = `${Math.round(width)}:${coordinates.map(point => point.join(",")).join(";")}`;
+      if (viewCache.has(key)) return viewCache.get(key);
+
+      const center = [0, 1, 2].map(axis =>
+        coordinates.reduce((sum, point) => sum + point[axis], 0) / coordinates.length
+      );
+      let bestScore = -1;
+      let bestView = { yaw: Math.PI / 4, pitch: -0.35 };
+      for (let yawStep = 0; yawStep < 24; yawStep++) {
+        const yaw = yawStep * Math.PI / 12;
+        for (const pitch of [-1, -0.8, -0.6, -0.4, -0.2, 0.2, 0.4, 0.6, 0.8, 1]) {
+          const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
+          const cosPitch = Math.cos(pitch), sinPitch = Math.sin(pitch);
+          const projected = coordinates.map(coordinate => {
+            const x = coordinate[0] - center[0];
+            const y = coordinate[1] - center[1];
+            const z = coordinate[2] - center[2];
+            const rotatedX = x * cosYaw - z * sinYaw;
+            const rotatedZ = x * sinYaw + z * cosYaw;
+            const rotatedY = y * cosPitch - rotatedZ * sinPitch;
+            const depth = y * sinPitch + rotatedZ * cosPitch;
+            return { x: rotatedX, y: rotatedY, depth };
+          });
+          const xValues = projected.map(point => point.x);
+          const yValues = projected.map(point => point.y);
+          const spanX = Math.max(...xValues) - Math.min(...xValues);
+          const spanY = Math.max(...yValues) - Math.min(...yValues);
+          const unit = Math.min(
+            64,
+            (width - 72) / Math.max(1, spanX),
+            (280 - 72) / Math.max(1, spanY)
+          );
+          let closest = Infinity;
+          for (let first = 0; first < projected.length; first++) {
+            for (let second = first + 1; second < projected.length; second++) {
+              const dx = projected[first].x - projected[second].x;
+              const dy = projected[first].y - projected[second].y;
+              closest = Math.min(closest, Math.hypot(dx, dy));
+            }
+          }
+          const depthRange = Math.max(...projected.map(point => point.depth))
+            - Math.min(...projected.map(point => point.depth));
+          const score = closest * unit + depthRange * 0.05;
+          if (score > bestScore) {
+            bestScore = score;
+            bestView = { yaw, pitch };
+          }
+        }
+      }
+      viewCache.set(key, bestView);
+      return bestView;
+    }
+
+    function drawFold3D(canvas, sequence, hp, coordinates, initialView) {
+      const context = canvas.getContext("2d");
+      let yaw = initialView.yaw;
+      let pitch = initialView.pitch;
+      let zoom = 1;
+      let pointer = null;
+
+      function render() {
+        const bounds = canvas.getBoundingClientRect();
+        const width = Math.max(280, bounds.width);
+        const height = 280;
+        const pixelRatio = window.devicePixelRatio || 1;
+        canvas.width = Math.round(width * pixelRatio);
+        canvas.height = Math.round(height * pixelRatio);
+        context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        context.clearRect(0, 0, width, height);
+
+        const center = [0, 1, 2].map(axis =>
+          coordinates.reduce((sum, point) => sum + point[axis], 0) / coordinates.length
+        );
+        const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
+        const cosPitch = Math.cos(pitch), sinPitch = Math.sin(pitch);
+        const projected = coordinates.map((coordinate, index) => {
+          const x = coordinate[0] - center[0];
+          const y = coordinate[1] - center[1];
+          const z = coordinate[2] - center[2];
+          const rotatedX = x * cosYaw - z * sinYaw;
+          const rotatedZ = x * sinYaw + z * cosYaw;
+          const rotatedY = y * cosPitch - rotatedZ * sinPitch;
+          const depth = y * sinPitch + rotatedZ * cosPitch;
+          return { x: rotatedX, y: rotatedY, depth, index };
+        });
+        const xValues = projected.map(point => point.x);
+        const yValues = projected.map(point => point.y);
+        const spanX = Math.max(...xValues) - Math.min(...xValues);
+        const spanY = Math.max(...yValues) - Math.min(...yValues);
+        const unit = Math.max(
+          18,
+          Math.min(64, (width - 72) / Math.max(1, spanX), (height - 72) / Math.max(1, spanY)) * zoom
+        );
+        const screen = projected.map(point => ({
+          x: width / 2 + point.x * unit,
+          y: height / 2 - point.y * unit,
+          depth: point.depth,
+          index: point.index
+        }));
+
+        context.lineWidth = 3;
+        context.strokeStyle = "#98a5b8";
+        context.beginPath();
+        screen.forEach((point, index) => {
+          if (index === 0) return;
+          context.moveTo(screen[index - 1].x, screen[index - 1].y);
+          context.lineTo(point.x, point.y);
+        });
+        context.stroke();
+
+        for (const point of [...screen].sort((first, second) => first.depth - second.depth)) {
+          const index = point.index;
+          context.beginPath();
+          context.fillStyle = hp[index] === "H" ? "#d55e00" : "#0072b2";
+          context.strokeStyle = "white";
+          context.lineWidth = 2;
+          context.arc(point.x, point.y, 17, 0, Math.PI * 2);
+          context.fill();
+          context.stroke();
+          context.fillStyle = "white";
+          context.font = "bold 14px Segoe UI, sans-serif";
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          context.fillText(sequence[index], point.x, point.y);
+          context.fillStyle = "#52617b";
+          context.font = "10px Segoe UI, sans-serif";
+          context.fillText(String(index + 1), point.x, point.y + 27);
+        }
+      }
+
+      canvas.addEventListener("pointerdown", event => {
+        pointer = { x: event.clientX, y: event.clientY };
+        canvas.setPointerCapture(event.pointerId);
+      });
+      canvas.addEventListener("pointermove", event => {
+        if (!pointer) return;
+        yaw += (event.clientX - pointer.x) * 0.01;
+        pitch = Math.max(-1.45, Math.min(1.45, pitch + (event.clientY - pointer.y) * 0.01));
+        pointer = { x: event.clientX, y: event.clientY };
+        render();
+      });
+      canvas.addEventListener("pointerup", () => { pointer = null; });
+      canvas.addEventListener("pointercancel", () => { pointer = null; });
+      canvas.addEventListener("wheel", event => {
+        event.preventDefault();
+        zoom = Math.max(0.55, Math.min(2.5, zoom * (event.deltaY < 0 ? 1.1 : 0.9)));
+        render();
+      }, { passive: false });
+      if ("ResizeObserver" in window) {
+        new ResizeObserver(render).observe(canvas);
+      }
+      render();
+    }
+
     function makeFoldPanel(title, sequence, hp, coordinates) {
       const panel = document.createElement("section");
       panel.className = "fold-panel";
@@ -213,6 +379,22 @@
       heading.textContent = title;
       panel.appendChild(heading);
       drawFold(panel, sequence, hp, coordinates);
+      return panel;
+    }
+
+    function makeFoldPanel3D(title, sequence, hp, coordinates) {
+      const panel = document.createElement("section");
+      panel.className = "fold-panel";
+      const heading = document.createElement("h3");
+      heading.textContent = title;
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", `Strukturë 3D: ${title}`);
+      panel.append(heading, canvas);
+      requestAnimationFrame(() => {
+        const view = findReadableView(coordinates, canvas.getBoundingClientRect().width);
+        drawFold3D(canvas, sequence, hp, coordinates, view);
+      });
       return panel;
     }
 
@@ -226,7 +408,8 @@
       const table = document.createElement("table");
       const headings = [
         "Algoritmi", "Statusi", "Energjia finale", "Energjia më e mirë",
-        "Evaluime", "Koha (sek.)", "Memoria (bytes)"
+        "Kandidatë (gjithsej)", "Të vlefshëm", "Të pavlefshëm",
+        "Të pavlefshëm (%)", "Evaluime", "Koha (sek.)", "Memoria (bytes)"
       ];
       const thead = document.createElement("thead");
       const headerRow = document.createElement("tr");
@@ -247,9 +430,15 @@
           item.status,
           item.final_energy === null ? "N/A" : item.final_energy,
           item.best_energy === null ? "N/A" : item.best_energy,
+          item.generated_candidates,
+          item.valid_candidates,
+          item.invalid_candidates,
+          item.generated_candidates > 0
+            ? `${((item.invalid_candidates / item.generated_candidates) * 100).toFixed(1)}%`
+            : "N/A",
           item.energy_evaluations,
           item.runtime_seconds.toFixed(4),
-          item.peak_memory_bytes.toLocaleString()
+          item.peak_memory_bytes === null ? "N/A" : item.peak_memory_bytes.toLocaleString()
         ];
         for (const value of values) {
           const cell = document.createElement("td");
@@ -264,6 +453,7 @@
     }
 
     function renderResponse(data) {
+      viewCache.clear();
       summary.hidden = false;
       summary.replaceChildren();
       const chains = document.createElement("div");
@@ -289,16 +479,23 @@
         const stats = document.createElement("p");
         stats.className = item.status === "completed" ? "stats" : "stats error";
         stats.textContent = item.coordinates
-          ? `Energjia më e mirë: ${item.best_energy} · Evaluime: ${item.energy_evaluations} · Koha: ${item.runtime_seconds.toFixed(3)} sek.`
+          ? `Energjia më e mirë: ${item.best_energy} · Kandidatë: ${item.generated_candidates} (të vlefshëm: ${item.valid_candidates}, të pavlefshëm: ${item.invalid_candidates}) · Evaluime: ${item.energy_evaluations} · Koha: ${item.runtime_seconds.toFixed(3)} sek.`
           : `Nuk u krijua strukturë: ${item.error || item.status}`;
         card.appendChild(stats);
         if (item.coordinates) {
           const pair = document.createElement("div");
           pair.className = "fold-pair";
-          pair.append(
-            makeFoldPanel("Aminoacidet", data.amino_acid_sequence, data.hp_sequence, item.coordinates),
-            makeFoldPanel("Modeli H/P", data.hp_sequence, data.hp_sequence, item.coordinates)
-          );
+          if (data.dimension === "3d") {
+            pair.append(
+              makeFoldPanel3D("Aminoacidet", data.amino_acid_sequence, data.hp_sequence, item.coordinates),
+              makeFoldPanel3D("Modeli H/P", data.hp_sequence, data.hp_sequence, item.coordinates)
+            );
+          } else {
+            pair.append(
+              makeFoldPanel("Aminoacidet", data.amino_acid_sequence, data.hp_sequence, item.coordinates),
+              makeFoldPanel("Modeli H/P", data.hp_sequence, data.hp_sequence, item.coordinates)
+            );
+          }
           card.appendChild(pair);
         }
         results.appendChild(card);
@@ -329,6 +526,7 @@
           body: JSON.stringify({
             sequence: sequenceField.value.trim(),
             length,
+            dimension: dimensionField.value,
             algorithm: document.querySelector("#algorithm").value,
             max_evaluations: Number(document.querySelector("#evaluations").value),
             seed: Number(document.querySelector("#seed").value)
@@ -341,7 +539,7 @@
         message.textContent = error.message || "Ndodhi një gabim gjatë llogaritjes.";
       } finally {
         button.disabled = false;
-        button.textContent = "Gjenero palosjen 2D";
+        button.textContent = "Gjenero palosjen";
       }
     });
   </script>

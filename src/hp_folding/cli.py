@@ -52,6 +52,7 @@ class RunRecord:
 
 
 def _positive_integer(value: str) -> int:
+    # Konverton vlerën e argumentit në numër të plotë pozitiv.
     try:
         parsed = int(value)
     except ValueError as error:
@@ -62,6 +63,7 @@ def _positive_integer(value: str) -> int:
 
 
 def _positive_finite_float(value: str) -> float:
+    # Konverton vlerën në numër dhjetor pozitiv dhe të fundëm.
     try:
         parsed = float(value)
     except ValueError as error:
@@ -72,6 +74,7 @@ def _positive_finite_float(value: str) -> float:
 
 
 def _negative_finite_float(value: str) -> float:
+    # Konverton vlerën në numër dhjetor negativ dhe të fundëm.
     try:
         parsed = float(value)
     except ValueError as error:
@@ -82,6 +85,7 @@ def _negative_finite_float(value: str) -> float:
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
+    # Përgatit analizuesin dhe opsionet e komandës në terminal.
     parser = argparse.ArgumentParser(
         description="Optimize a validated amino-acid sequence with the 2D HP model."
     )
@@ -139,10 +143,12 @@ def build_argument_parser() -> argparse.ArgumentParser:
 
 
 def parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    # Analizon argumentet e dhëna në komandën e terminalit.
     return build_argument_parser().parse_args(argv)
 
 
 def _prompt_choice(prompt: str, choices: tuple[str, ...], default: str) -> str:
+    # Merr zgjedhje interaktive dhe verifikon se është e lejuar.
     while True:
         answer = input(f"{prompt} [{default}]: ").strip().lower()
         if not answer:
@@ -153,6 +159,7 @@ def _prompt_choice(prompt: str, choices: tuple[str, ...], default: str) -> str:
 
 
 def _prompt_positive_integer(prompt: str, default: int) -> int:
+    # Merr nga përdoruesi një numër të plotë pozitiv.
     while True:
         answer = input(f"{prompt} [{default}]: ").strip()
         if not answer:
@@ -167,6 +174,7 @@ def _prompt_positive_integer(prompt: str, default: int) -> int:
 
 
 def _prompt_seed(prompt: str, default: int) -> int:
+    # Merr dhe kontrollon vlerën fillestare për rastësinë.
     while True:
         answer = input(f"{prompt} [{default}]: ").strip()
         if not answer:
@@ -178,6 +186,7 @@ def _prompt_seed(prompt: str, default: int) -> int:
 
 
 def _apply_interactive_input(arguments: argparse.Namespace) -> None:
+    # Plotëson argumentet që mungojnë përmes pyetjeve interaktive.
     if arguments.sequence is None and arguments.length is None:
         length = _prompt_positive_integer("Gjatësia e sekuencës (p.sh. 8)", 8)
     elif arguments.length is not None:
@@ -206,6 +215,7 @@ def load_constraints(
     path: Path | str | None,
     sequence_length: int,
 ) -> StructureConstraints | None:
+    # Lexon kufizimet strukturore nga JSON dhe i kontrollon.
     """Load and validate zero-based structural constraints from JSON."""
     if path is None:
         return None
@@ -258,6 +268,7 @@ def _optimizer_configs(
     max_evaluations: int,
     seed: int,
 ) -> tuple[SimulatedAnnealingConfig, GeneticAlgorithmConfig, HybridConfig]:
+    # Ndërton konfigurimet e optimizuesve për sekuencën dhe buxhetin.
     population_size = min(20, max_evaluations)
     ga = GeneticAlgorithmConfig(
         population_size=population_size,
@@ -290,6 +301,7 @@ def _optimizer_configs(
 def _counts(
     result: SimulatedAnnealingResult | GeneticAlgorithmResult | HybridResult,
 ) -> tuple[int, int, int, int]:
+    # Përmbledh numrin e kandidatëve dhe vlerësimeve të algoritmit.
     if isinstance(result, SimulatedAnnealingResult):
         generated = result.local_move_attempts
         invalid = result.invalid_candidate_structures
@@ -322,6 +334,7 @@ def run_algorithm(
     hh_energy: float = -1.0,
     constraints: StructureConstraints | None = None,
 ) -> RunRecord:
+    # Ekzekuton algoritmin e zgjedhur dhe mat burimet e përdorura.
     """Run one algorithm with independent budget, deadline, and memory trace."""
     if algorithm not in _ALGORITHM_NAMES:
         raise ValueError(f"Unknown algorithm: {algorithm}")
@@ -440,6 +453,7 @@ def run_algorithm(
 
 
 def _ascii_fold(hp_sequence: str, structure: ProteinStructure) -> str:
+    # Vizaton strukturën e rrjetëzuar si skemë tekstuale.
     """Render a readable lattice sketch using actual coordinates and bonds."""
     min_x = min(x for x, _ in structure.coordinates)
     max_x = max(x for x, _ in structure.coordinates)
@@ -453,6 +467,7 @@ def _ascii_fold(hp_sequence: str, structure: ProteinStructure) -> str:
     canvas = [[" " for _ in range(width)] for _ in range(height)]
 
     def center(coordinate: tuple[int, int]) -> tuple[int, int]:
+        # Rreshton tekstin në qendër të skemës së strukturës.
         x, y = coordinate
         return (
             (x - min_x) * cell_width + cell_width // 2,
@@ -480,6 +495,7 @@ def _ascii_fold(hp_sequence: str, structure: ProteinStructure) -> str:
 
 
 def _format_energy(value: float | None) -> str:
+    # Formaton vlerën e energjisë për paraqitje në terminal.
     if value is None:
         return "N/A"
     return "0" if value == 0 else f"{value:g}"
@@ -492,6 +508,7 @@ def _print_record(
     constraints: StructureConstraints | None = None,
     png_path: Path | None = None,
 ) -> None:
+    # Shfaq rezultatin, strukturën dhe matjet e një ekzekutimi.
     print(f"\n=== {record.algorithm.upper()} [{record.status}] ===")
     result = record.result
     if result is None:
@@ -553,6 +570,7 @@ def _save_png(
     epsilon: float,
     output_path: Path,
 ) -> None:
+    # Ruan vizatimin e strukturës në skedar PNG.
     try:
         import matplotlib.pyplot as plt
 
@@ -575,6 +593,7 @@ def _save_png(
 
 
 def _print_comparison(records: list[RunRecord]) -> None:
+    # Shfaq tabelën krahasuese të algoritmeve në terminal.
     print("\n=== Algorithm comparison ===")
     headers = ("Algorithm", "Status", "Final E", "Best E", "Evaluations", "Runtime (s)", "Peak memory")
     rows = []
@@ -613,6 +632,7 @@ def _print_comparison(records: list[RunRecord]) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    # Drejton ndërfaqen CLI dhe ekzekuton algoritmet e kërkuara.
     raw_arguments = list(argv) if argv is not None else sys.argv[1:]
     arguments = parse_arguments(raw_arguments)
 

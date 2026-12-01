@@ -74,6 +74,7 @@ class BudgetStudyAnalysis:
 
 
 def _parse_boolean(value: object) -> bool:
+    # Shndërron vlerat e ruajtura në CSV në gjendje logjike.
     if isinstance(value, (bool, np.bool_)):
         return bool(value)
     if value is None or pd.isna(value):
@@ -90,6 +91,7 @@ def _parse_boolean(value: object) -> bool:
 
 
 def _prepare_runs(runs: pd.DataFrame) -> pd.DataFrame:
+    # Kontrollon dhe normalizon të dhënat e ekzekutimeve eksperimentale.
     if not isinstance(runs, pd.DataFrame):
         raise TypeError("runs must be a pandas DataFrame.")
     if runs.empty:
@@ -175,12 +177,19 @@ def _prepare_runs(runs: pd.DataFrame) -> pd.DataFrame:
 
 
 def _summary_group(group: pd.DataFrame, keys: dict[str, Any]) -> dict[str, Any]:
+    # Llogarit matjet përmbledhëse për grupin e ekzekutimeve.
     valid = group.loc[group["valid_result"]]
     generated = group["generated_candidates"].sum(min_count=1)
     valid_candidates = group["valid_candidates"].sum(min_count=1)
+    invalid_candidates = group["invalid_candidates"].sum(min_count=1)
     candidate_validity = (
         float(valid_candidates / generated * 100)
         if pd.notna(generated) and generated > 0 and pd.notna(valid_candidates)
+        else np.nan
+    )
+    candidate_rejection = (
+        float(invalid_candidates / generated * 100)
+        if pd.notna(generated) and generated > 0 and pd.notna(invalid_candidates)
         else np.nan
     )
 
@@ -209,6 +218,7 @@ def _summary_group(group: pd.DataFrame, keys: dict[str, Any]) -> dict[str, Any]:
         "mean_energy_evaluations": group["energy_evaluations"].mean(),
         "total_energy_evaluations": group["energy_evaluations"].sum(min_count=1),
         "candidate_validity_percentage": candidate_validity,
+        "candidate_rejection_percentage": candidate_rejection,
     }
 
 
@@ -216,6 +226,7 @@ def _summarize(
     runs: pd.DataFrame,
     group_columns: tuple[str, ...],
 ) -> pd.DataFrame:
+    # Grupon rezultatet dhe krijon tabelën statistikore përmbledhëse.
     rows = []
     for key, group in runs.groupby(list(group_columns), dropna=False, sort=True):
         key_values = key if isinstance(key, tuple) else (key,)
@@ -229,6 +240,7 @@ def _summarize(
 
 
 def _convergence_runs(runs: pd.DataFrame) -> list[dict[str, Any]]:
+    # Nxjerr historikun e konvergjencës për ekzekutimet e vlefshme.
     histories: list[dict[str, Any]] = []
     valid_runs = runs.loc[runs["valid_result"]]
     for row in valid_runs.itertuples(index=False):
@@ -311,6 +323,7 @@ def _convergence_runs(runs: pd.DataFrame) -> list[dict[str, Any]]:
 
 
 def _convergence_table(histories: list[dict[str, Any]]) -> pd.DataFrame:
+    # Kthen historikun e konvergjencës në tabelë të krahasueshme.
     rows: list[dict[str, Any]] = []
     algorithms = sorted({str(history["algorithm"]) for history in histories})
     for algorithm in algorithms:
@@ -355,6 +368,7 @@ def _convergence_table(histories: list[dict[str, Any]]) -> pd.DataFrame:
 
 
 def _save_empty_plot(ax: Any, message: str) -> None:
+    # Paraqet mesazh kur grafiku nuk ka të dhëna.
     ax.text(
         0.5,
         0.5,
@@ -376,6 +390,7 @@ def _save_length_plot(
     scale: float = 1.0,
     error_metric: str | None = None,
 ) -> None:
+    # Krijon dhe ruan grafikun e matjes sipas gjatësisë së proteinës.
     fig, ax = plt.subplots(figsize=(8, 5))
     has_data = False
     if not summary.empty:
@@ -422,6 +437,7 @@ def _save_convergence_plot(
     convergence: pd.DataFrame,
     path: Path,
 ) -> None:
+    # Krijon grafikun e energjisë përgjatë vlerësimeve.
     fig, ax = plt.subplots(figsize=(8, 5))
     if convergence.empty:
         _save_empty_plot(ax, "No valid convergence histories")
@@ -445,6 +461,7 @@ def _save_convergence_plot(
 
 
 def _save_candidate_plot(summary: pd.DataFrame, path: Path) -> None:
+    # Krahason numrin e kandidatëve të vlefshëm dhe të pavlefshëm.
     fig, ax = plt.subplots(figsize=(8, 5))
     if summary.empty or not summary[
         ["mean_valid_candidates", "mean_invalid_candidates"]
@@ -477,6 +494,7 @@ def _save_candidate_plot(summary: pd.DataFrame, path: Path) -> None:
 
 
 def _save_case_comparison(case_summary: pd.DataFrame, path: Path) -> None:
+    # Vizaton krahasimin e algoritmeve për secilin rast prove.
     fig, ax = plt.subplots(
         figsize=(max(8, case_summary["algorithm"].nunique() * 2), 8)
     )
@@ -515,6 +533,7 @@ def _budget_summary(
     runs: pd.DataFrame,
     group_columns: tuple[str, ...],
 ) -> pd.DataFrame:
+    # Përmbledh rezultatet sipas buxhetit dhe algoritmit.
     rows: list[dict[str, Any]] = []
     for key, group in runs.groupby(list(group_columns), dropna=False, sort=True):
         key_values = key if isinstance(key, tuple) else (key,)
@@ -546,6 +565,7 @@ def _save_best_energy_vs_budget(
     summary: pd.DataFrame,
     path: Path,
 ) -> None:
+    # Vizaton energjinë më të mirë kundrejt buxhetit.
     fig, ax = plt.subplots(figsize=(8, 5))
     has_data = False
     for algorithm, group in summary.groupby("algorithm", sort=True):
@@ -580,6 +600,7 @@ def _save_budget_length_panels(
     title: str,
     path: Path,
 ) -> None:
+    # Krijon grafikë të veçantë sipas gjatësisë dhe buxhetit.
     budgets = sorted(int(value) for value in summary["budget"].dropna().unique())
     if not budgets:
         fig, ax = plt.subplots(figsize=(8, 5))
@@ -634,6 +655,7 @@ def analyze_budget_sensitivity_results(
     runs: pd.DataFrame,
     output_dir: str | Path = "results/budget_study",
 ) -> BudgetStudyAnalysis:
+    # Analizon rezultatet e studimit të ndjeshmërisë ndaj buxhetit.
     """Summarize measured budget-study runs and save the three requested plots."""
     prepared = _prepare_runs(runs)
     if "budget" not in prepared.columns:
@@ -703,6 +725,7 @@ def analyze_budget_sensitivity_csv(
     csv_path: str | Path = "results/budget_study/budget_study_runs.csv",
     output_dir: str | Path = "results/budget_study",
 ) -> BudgetStudyAnalysis:
+    # Lexon CSV-në e buxhetit dhe analizon rezultatet e ruajtura.
     """Analyze the budget-study CSV without filling missing observations."""
     source = Path(csv_path)
     if not source.is_file():
@@ -714,6 +737,7 @@ def analyze_experiment_results(
     runs: pd.DataFrame,
     output_dir: str | Path = "results/analysis",
 ) -> ExperimentAnalysis:
+    # Përmbledh ekzekutimet dhe krijon tabelat dhe grafikët e analizës.
     """Summarize measured runs and save the six requested graphs.
 
     Quality statistics include only completed runs with independently valid
@@ -788,6 +812,7 @@ def analyze_experiment_csv(
     csv_path: str | Path,
     output_dir: str | Path = "results/analysis",
 ) -> ExperimentAnalysis:
+    # Ngarkon CSV-në e eksperimenteve dhe nis analizën e saj.
     """Load recorded run data from CSV and analyze it without inventing values."""
     source = Path(csv_path)
     if not source.is_file():
@@ -796,6 +821,7 @@ def analyze_experiment_csv(
 
 
 def main(argv: list[str] | None = None) -> None:
+    # Përpunon argumentet dhe nis analizën e eksperimenteve nga CLI.
     parser = argparse.ArgumentParser(
         description="Summarize recorded HP folding experiments and plot results."
     )

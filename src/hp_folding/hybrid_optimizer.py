@@ -51,6 +51,7 @@ class HybridConfig:
     seed: int | None = None
 
     def __post_init__(self) -> None:
+        # Kontrollon parametrat e konfigurimit të algoritmit hibrid.
         if not isinstance(self.genetic, GeneticAlgorithmConfig):
             raise TypeError("genetic must be a GeneticAlgorithmConfig.")
         if not isinstance(self.local_search, SimulatedAnnealingConfig):
@@ -124,6 +125,7 @@ class HybridResult:
 
 
 def _validate_hp_sequence(hp_sequence: str) -> str:
+    # Normalizon dhe verifikon sekuencën H/P.
     if not isinstance(hp_sequence, str):
         raise TypeError("hp_sequence must be a string containing only H and P.")
     sequence = "".join(hp_sequence.split()).upper()
@@ -143,6 +145,7 @@ def _initial_population(
     deadline: float | None = None,
     symmetry_reduction: bool = True,
 ) -> tuple[list[_Candidate], bool]:
+    # Krijon popullatën fillestare me struktura të vlefshme.
     population: list[_Candidate] = []
     initial_seen: dict[object, _Candidate] = {}
     timed_out = False
@@ -216,6 +219,7 @@ def run_hybrid_optimizer(
     constraints: StructureConstraints | None = None,
     deadline: float | None = None,
 ) -> HybridResult:
+    # Kombinon kërkimin gjenetik me rafinimin Simulated Annealing.
     """Run GA generations with periodic SA refinement of promising individuals.
 
     The baseline is the initial valid GA population. Per generation, the

@@ -37,6 +37,7 @@ class ProcessedSequence:
 
 
 def normalize_sequence(sequence: str) -> str:
+    # Heq hapësirat dhe kthen sekuencën në shkronja të mëdha.
     """Remove whitespace and uppercase a sequence, rejecting non-string input."""
     if not isinstance(sequence, str):
         raise SequenceValidationError(
@@ -46,6 +47,7 @@ def normalize_sequence(sequence: str) -> str:
 
 
 def validate_amino_acid_sequence(sequence: str) -> str:
+    # Kontrollon sekuencën ndaj alfabetit standard të aminoacideve.
     """Return a normalized sequence or raise an informative validation error.
 
     Positions in the error message are 1-based positions in the normalized
@@ -75,12 +77,14 @@ def validate_amino_acid_sequence(sequence: str) -> str:
 
 
 def convert_to_hp(sequence: str) -> str:
+    # Kthen aminoacidet në shenjat hidrofobike H dhe polare P.
     """Validate and convert an amino-acid sequence to its H/P representation."""
     normalized = validate_amino_acid_sequence(sequence)
     return "".join(_AMINO_ACID_TO_HP[residue] for residue in normalized)
 
 
 def process_sequence(sequence: str) -> ProcessedSequence:
+    # Përgatit sekuencën e normalizuar dhe përfaqësimin e saj H/P.
     """Validate, normalize, convert, and measure a protein sequence."""
     normalized = validate_amino_acid_sequence(sequence)
     hp_sequence = "".join(_AMINO_ACID_TO_HP[residue] for residue in normalized)
