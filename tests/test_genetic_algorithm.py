@@ -103,6 +103,13 @@ class GeneticAlgorithmTests(unittest.TestCase):
             result.valid_candidates - result.duplicate_candidates,
         )
         self.assertGreater(result.duplicate_candidates, 0)
+        self.assertEqual(
+            result.exact_duplicate_candidates
+            + result.symmetry_duplicate_candidates,
+            result.duplicate_candidates,
+        )
+        self.assertLessEqual(result.explored_candidates, result.energy_evaluations)
+        self.assertGreaterEqual(result.pruned_candidates, 0)
         self.assertTrue(validate_structure(result.best_structure, expected_length=10).valid)
 
     def test_zero_generations_returns_best_initial_individual(self):

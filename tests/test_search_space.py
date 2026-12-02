@@ -1,7 +1,14 @@
+import math
 import random
 import unittest
 
-from hp_folding.search_space import IncrementalEnergyTracker, symmetry_key
+from hp_folding.search_space import (
+    IncrementalEnergyTracker,
+    log10_theoretical_saw_upper_bound,
+    symmetry_key,
+    theoretical_saw_upper_bound,
+    translated_walk_key,
+)
 from hp_folding.genetic_algorithm import _Counters, _evaluate_genome
 from benchmarks.benchmark_performance import _baseline_neighborhood
 from hp_folding.local_moves import generate_neighborhood
@@ -14,6 +21,28 @@ from hp_folding.structure import (
 
 
 class SearchSpaceReductionTests(unittest.TestCase):
+    def test_self_avoiding_walk_upper_bound_and_log_scale(self):
+        self.assertEqual(theoretical_saw_upper_bound(1), 1)
+        self.assertEqual(theoretical_saw_upper_bound(2), 4)
+        self.assertEqual(theoretical_saw_upper_bound(8), 4 * 3**6)
+        self.assertAlmostEqual(
+            log10_theoretical_saw_upper_bound(8),
+            math.log10(4 * 3**6),
+        )
+        self.assertGreater(
+            log10_theoretical_saw_upper_bound(1000),
+            log10_theoretical_saw_upper_bound(30),
+        )
+        with self.assertRaises(ValueError):
+            theoretical_saw_upper_bound(0)
+
+    def test_translated_walk_key_only_removes_translation(self):
+        structure = ProteinStructure.from_directions(["R", "U", "R"])
+        translated = ProteinStructure(
+            tuple((x + 5, y - 2) for x, y in structure.coordinates)
+        )
+        self.assertEqual(translated_walk_key(structure), translated_walk_key(translated))
+
     def test_symmetry_key_matches_rotated_reflected_and_translated_walk(self):
         structure = ProteinStructure.from_directions(["R", "U", "R", "D"])
         transformed = ProteinStructure(

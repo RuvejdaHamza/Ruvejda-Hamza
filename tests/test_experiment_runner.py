@@ -156,6 +156,52 @@ class ExperimentRunnerTests(unittest.TestCase):
             self.assertTrue(runs["runtime_seconds"].notna().all())
             self.assertTrue(runs["peak_memory_bytes"].notna().all())
             self.assertTrue(runs["generated_candidates"].notna().all())
+            self.assertTrue(
+                runs["collision_rejected_candidates"].notna().all()
+            )
+            self.assertTrue(runs["exact_duplicate_candidates"].notna().all())
+            self.assertTrue(
+                runs["symmetry_duplicate_candidates"].notna().all()
+            )
+            self.assertTrue(runs["pruned_candidates"].notna().all())
+            self.assertTrue(runs["eliminated_fraction"].notna().all())
+            self.assertTrue(runs["explored_candidates"].notna().all())
+            self.assertTrue(
+                runs["theoretical_saw_upper_bound"]
+                .eq(4 * 3**6)
+                .all()
+            )
+            self.assertTrue(
+                runs["eliminated_fraction"].eq(
+                    runs["eliminated_candidates"]
+                    / runs["generated_candidates"]
+                ).all()
+            )
+            self.assertTrue(
+                runs["eliminated_candidates"].eq(
+                    runs["collision_rejected_candidates"]
+                    + runs["exact_duplicate_candidates"]
+                    + runs["symmetry_duplicate_candidates"]
+                    + runs["pruned_candidates"]
+                ).all()
+            )
+            self.assertTrue(
+                runs["eliminated_candidates"]
+                .le(runs["generated_candidates"])
+                .all()
+            )
+            self.assertTrue((runs["explored_candidates"] <= 30).all())
+            expected_explored_fraction = (
+                runs["explored_candidates"]
+                / runs["theoretical_saw_upper_bound"]
+            )
+            self.assertTrue(
+                (
+                    (runs["explored_fraction"] - expected_explored_fraction)
+                    .abs()
+                    < 1e-12
+                ).all()
+            )
             self.assertTrue(runs["convergence_evaluations_to_best"].notna().all())
             self.assertTrue((runs["peak_memory_bytes"] >= 0).all())
             self.assertTrue(
@@ -177,6 +223,8 @@ class ExperimentRunnerTests(unittest.TestCase):
             self.assertIn("initial_population_average_energy", ga_details)
             self.assertEqual(len(summary), len(ALGORITHMS))
             self.assertIn("generated_candidates_mean", summary.columns)
+            self.assertIn("eliminated_fraction", summary.columns)
+            self.assertIn("log10_explored_fraction_mean", summary.columns)
             self.assertIn(
                 "convergence_evaluations_to_best_mean", summary.columns
             )

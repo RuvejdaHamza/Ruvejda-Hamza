@@ -105,6 +105,14 @@ class HybridResult:
     coordinate_steps_avoided: int
     duplicate_candidates: int
     symmetry_duplicate_candidates: int
+    total_generated_candidates: int
+    total_valid_candidates: int
+    total_invalid_candidates: int
+    collision_rejected_candidates: int
+    exact_duplicate_candidates: int
+    symmetry_duplicates_eliminated: int
+    pruned_candidates: int
+    explored_candidates: int
     elite_individuals_copied: int
     energy_evaluations: int
     genetic_energy_evaluations: int
@@ -274,6 +282,10 @@ def run_hybrid_optimizer(
     local_candidate_structures = 0
     local_valid_candidates = 0
     local_invalid_candidates = 0
+    local_collision_rejections = 0
+    local_pruned_candidates = 0
+    local_exact_duplicates = 0
+    local_symmetry_duplicates = 0
     local_duplicate_replacements_avoided = 0
     local_execution_time = 0.0
     termination_reason = "time_limit" if initialization_timed_out else "maximum_generations"
@@ -395,6 +407,7 @@ def run_hybrid_optimizer(
                         evaluation_budget=evaluation_budget,
                         constraints=constraints,
                         deadline=deadline,
+                        _explored_structures=counters.explored_structures,
                     )
                     local_execution_time += perf_counter() - local_start
                     local_calls += 1
@@ -408,6 +421,16 @@ def run_hybrid_optimizer(
                     )
                     local_invalid_candidates += (
                         local_result.invalid_candidate_structures
+                    )
+                    local_collision_rejections += (
+                        local_result.collision_rejected_candidates
+                    )
+                    local_pruned_candidates += local_result.pruned_candidates
+                    local_exact_duplicates += (
+                        local_result.exact_duplicate_candidates
+                    )
+                    local_symmetry_duplicates += (
+                        local_result.symmetry_duplicate_candidates
                     )
                     if local_result.best_energy < original.energy:
                         refined = _Candidate(
@@ -517,6 +540,29 @@ def run_hybrid_optimizer(
         ),
         duplicate_candidates=counters.duplicates,
         symmetry_duplicate_candidates=counters.symmetry_duplicates,
+        total_generated_candidates=(
+            counters.generated + local_search_move_attempts
+        ),
+        total_valid_candidates=(
+            counters.valid
+            + local_valid_candidates
+            + local_exact_duplicates
+            + local_symmetry_duplicates
+        ),
+        total_invalid_candidates=counters.invalid + local_invalid_candidates,
+        collision_rejected_candidates=(
+            counters.early_collision_rejections + local_collision_rejections
+        ),
+        exact_duplicate_candidates=(
+            counters.duplicates
+            - counters.symmetry_duplicates
+            + local_exact_duplicates
+        ),
+        symmetry_duplicates_eliminated=(
+            counters.symmetry_duplicates + local_symmetry_duplicates
+        ),
+        pruned_candidates=counters.pruned + local_pruned_candidates,
+        explored_candidates=len(counters.explored_structures),
         elite_individuals_copied=generations * ga_config.elitism_count,
         energy_evaluations=counters.evaluations + local_energy_evaluations,
         genetic_energy_evaluations=counters.evaluations,

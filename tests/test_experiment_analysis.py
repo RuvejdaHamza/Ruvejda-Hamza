@@ -11,6 +11,7 @@ from hp_folding.experiment_analysis import (
     analyze_experiment_csv,
     analyze_experiment_results,
 )
+from hp_folding.search_space import theoretical_saw_upper_bound
 
 
 def _record(
@@ -50,6 +51,13 @@ def _record(
         "generated_candidates": generated,
         "valid_candidates": valid_candidates,
         "invalid_candidates": invalid_candidates,
+        "collision_rejected_candidates": invalid_candidates,
+        "exact_duplicate_candidates": 0,
+        "symmetry_duplicate_candidates": 0,
+        "pruned_candidates": 0,
+        "eliminated_candidates": invalid_candidates,
+        "explored_candidates": evaluations,
+        "theoretical_saw_upper_bound": theoretical_saw_upper_bound(length),
         "energy_evaluations": evaluations,
         "convergence_json": json.dumps(
             {
@@ -118,14 +126,24 @@ class ExperimentAnalysisTests(unittest.TestCase):
         self.assertAlmostEqual(sa["mean_peak_memory_bytes"], 350 / 3)
         self.assertAlmostEqual(sa["candidate_validity_percentage"], 23 / 30 * 100)
         self.assertAlmostEqual(sa["candidate_rejection_percentage"], 7 / 30 * 100)
+        self.assertAlmostEqual(sa["eliminated_fraction"], 7 / 30)
+        self.assertEqual(sa["theoretical_saw_upper_bound_min"], 4 * 3**6)
+        self.assertEqual(sa["theoretical_saw_upper_bound_max"], 4 * 3**6)
 
     def test_analysis_writes_all_requested_plots_and_tables(self):
         with tempfile.TemporaryDirectory() as output_dir:
             analysis = analyze_experiment_results(self.runs, output_dir)
-            self.assertEqual(len(analysis.plot_paths), 6)
+            self.assertEqual(len(analysis.plot_paths), 7)
             self.assertTrue(all(path.is_file() for path in analysis.plot_paths))
             self.assertTrue(
                 all(path.stat().st_size > 0 for path in analysis.plot_paths)
+            )
+            self.assertTrue(
+                (
+                    Path(output_dir)
+                    / "plots"
+                    / "search_space_metrics_vs_length.png"
+                ).is_file()
             )
             for name in (
                 "algorithm_summary.csv",
@@ -154,6 +172,26 @@ class ExperimentAnalysisTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as output_dir:
             with self.assertRaisesRegex(ValueError, "Invalid convergence history"):
                 analyze_experiment_results(malformed, output_dir)
+
+    def test_legacy_runs_leave_new_search_metrics_unavailable(self):
+        legacy = self.runs.drop(
+            columns=[
+                "collision_rejected_candidates",
+                "exact_duplicate_candidates",
+                "symmetry_duplicate_candidates",
+                "pruned_candidates",
+                "eliminated_candidates",
+                "explored_candidates",
+                "theoretical_saw_upper_bound",
+            ]
+        )
+        with tempfile.TemporaryDirectory() as output_dir:
+            analysis = analyze_experiment_results(legacy, output_dir)
+        sa = analysis.algorithm_summary.set_index("algorithm").loc[
+            "simulated_annealing"
+        ]
+        self.assertTrue(math.isnan(sa["eliminated_fraction"]))
+        self.assertTrue(math.isnan(sa["mean_log10_explored_fraction"]))
 
     def test_budget_study_uses_best_energy_and_writes_three_plots(self):
         runs = self.runs.copy()

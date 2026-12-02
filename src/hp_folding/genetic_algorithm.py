@@ -8,7 +8,7 @@ bounded retries are used to refill the population.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 import heapq
 import random
@@ -16,7 +16,7 @@ from time import perf_counter
 
 from .evaluation_budget import EvaluationBudget
 from .energy import _calculate_energy_validated
-from .search_space import symmetry_key
+from .search_space import symmetry_key, translated_walk_key
 from .structure import (
     DIRECTION_VECTORS,
     Direction,
@@ -103,6 +103,8 @@ class GeneticAlgorithmResult:
     coordinate_steps_avoided: int
     duplicate_candidates: int
     symmetry_duplicate_candidates: int
+    pruned_candidates: int
+    explored_candidates: int
     elite_individuals_copied: int
     energy_evaluations: int
     execution_time_seconds: float
@@ -112,6 +114,18 @@ class GeneticAlgorithmResult:
     energy_evaluations_history: tuple[int, ...]
     termination_reason: str
     seed: int | None
+
+    @property
+    def exact_duplicate_candidates(self) -> int:
+        return self.duplicate_candidates - self.symmetry_duplicate_candidates
+
+    @property
+    def collision_rejected_candidates(self) -> int:
+        return self.early_collision_rejections
+
+    @property
+    def symmetry_duplicates_eliminated(self) -> int:
+        return self.symmetry_duplicate_candidates
 
 
 @dataclass
@@ -130,7 +144,9 @@ class _Counters:
     coordinate_steps_checked: int = 0
     duplicates: int = 0
     symmetry_duplicates: int = 0
+    pruned: int = 0
     evaluations: int = 0
+    explored_structures: set[bytes] = field(default_factory=set)
 
 
 def _decode(
@@ -148,6 +164,7 @@ def _decode(
             constraints is not None
             and constraints.fixed_directions.get(step_index) not in (None, direction)
         ):
+            counters.pruned += 1
             return None
         dx, dy = DIRECTION_VECTORS[direction]
         x, y = coordinates[-1]
@@ -159,6 +176,7 @@ def _decode(
             constraints is not None
             and coordinate in constraints.forbidden_positions
         ):
+            counters.pruned += 1
             return None
         coordinates.append(coordinate)
         occupied.add(coordinate)
@@ -166,6 +184,7 @@ def _decode(
     if constraints is not None and not validate_structure(
         structure, constraints=constraints
     ).valid:
+        counters.pruned += 1
         return None
     return structure
 
@@ -184,6 +203,7 @@ def _evaluate_genome(
     counters.generated += 1
     if len(genome) != len(hp_sequence) - 1:
         counters.invalid += 1
+        counters.pruned += 1
         return None
     structure = _decode(genome, counters, constraints)
     if structure is None:
@@ -201,9 +221,11 @@ def _evaluate_genome(
                 counters.symmetry_duplicates += 1
             return seen_keys[key]
     if evaluation_budget is not None and not evaluation_budget.try_consume():
+        counters.pruned += 1
         return None
     energy = _calculate_energy_validated(hp_sequence, structure, epsilon).energy
     counters.evaluations += 1
+    counters.explored_structures.add(translated_walk_key(structure))
     candidate = _Candidate(genome, structure, energy)
     if seen_keys is not None:
         seen_keys[key] = candidate
@@ -528,6 +550,8 @@ def run_genetic_algorithm(
         ),
         duplicate_candidates=counters.duplicates,
         symmetry_duplicate_candidates=counters.symmetry_duplicates,
+        pruned_candidates=counters.pruned,
+        explored_candidates=len(counters.explored_structures),
         elite_individuals_copied=generations * settings.elitism_count,
         energy_evaluations=counters.evaluations,
         execution_time_seconds=elapsed,

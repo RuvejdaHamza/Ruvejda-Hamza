@@ -8,6 +8,13 @@ import math
 from .energy import EnergyResult, calculate_energy
 from .structure import Coordinate, ProteinStructure, validate_structure
 
+_STEP_CODES = {
+    (1, 0): 0,
+    (0, 1): 1,
+    (-1, 0): 2,
+    (0, -1): 3,
+}
+
 
 def symmetry_key(structure: ProteinStructure) -> tuple[Coordinate, ...]:
     # Krijon çelës që bashkon strukturat ekuivalente sipas simetrisë.
@@ -65,6 +72,34 @@ def direction_key(structure: ProteinStructure) -> tuple[Coordinate, ...]:
     # Kthen çelësin kanonik për përputhshmëri me drejtimet.
     """Compatibility alias for the canonical structure key."""
     return symmetry_key(structure)
+
+
+def theoretical_saw_upper_bound(length: int) -> int:
+    """Return the square-lattice self-avoiding-walk upper bound for a chain."""
+    if type(length) is not int or length < 1:
+        raise ValueError("length must be a positive integer.")
+    return 1 if length == 1 else 4 * 3 ** (length - 2)
+
+
+def log10_theoretical_saw_upper_bound(length: int) -> float:
+    """Return log10 of the self-avoiding-walk bound without large integers."""
+    if type(length) is not int or length < 1:
+        raise ValueError("length must be a positive integer.")
+    return 0.0 if length == 1 else math.log10(4) + (length - 2) * math.log10(3)
+
+
+def translated_walk_key(
+    structure: ProteinStructure,
+) -> bytes:
+    """Return a compact, translation-invariant encoding of a 2D lattice walk."""
+    steps = zip(structure.coordinates, structure.coordinates[1:])
+    try:
+        return bytes(
+            _STEP_CODES[(following[0] - current[0], following[1] - current[1])]
+            for current, following in steps
+        )
+    except KeyError as error:
+        raise ValueError("structure must contain only unit lattice steps.") from error
 
 
 @dataclass(frozen=True)

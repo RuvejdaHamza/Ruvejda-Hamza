@@ -31,6 +31,9 @@ class MoveStatistics:
     accepted: int = 0
     rejected: int = 0
     duplicate_candidates: int = 0
+    symmetry_duplicate_candidates: int = 0
+    collision_rejections: int = 0
+    pruned_candidates: int = 0
     restricted_operator_opportunities: int = 0
     by_move: dict[MoveName, Counter[str]] = field(default_factory=dict)
     _lock: Lock = field(default_factory=Lock, repr=False, compare=False)
@@ -57,16 +60,21 @@ class MoveStatistics:
                 "accepted": self.accepted,
                 "rejected": self.rejected,
                 "duplicate_candidates": self.duplicate_candidates,
+                "symmetry_duplicate_candidates": self.symmetry_duplicate_candidates,
+                "collision_rejections": self.collision_rejections,
+                "pruned_candidates": self.pruned_candidates,
                 "restricted_operator_opportunities": self.restricted_operator_opportunities,
                 "by_move": {
                     move: dict(counts) for move, counts in self.by_move.items()
                 },
             }
 
-    def record_duplicate(self) -> None:
+    def record_duplicate(self, *, symmetry_duplicate: bool = False) -> None:
         # Numëron kandidatët që përsërisin një strukturë ekzistuese.
         with self._lock:
             self.duplicate_candidates += 1
+            if symmetry_duplicate:
+                self.symmetry_duplicate_candidates += 1
 
     def record_restricted_opportunities(self, count: int) -> None:
         # Regjistron lëvizjet që mungojnë për shkak të kufizimeve.
@@ -74,6 +82,14 @@ class MoveStatistics:
             raise ValueError("count must be non-negative.")
         with self._lock:
             self.restricted_operator_opportunities += count
+
+    def record_collision_rejection(self) -> None:
+        with self._lock:
+            self.collision_rejections += 1
+
+    def record_pruned_candidate(self) -> None:
+        with self._lock:
+            self.pruned_candidates += 1
 
 
 def _require_valid_source(
@@ -101,6 +117,7 @@ def _candidate_or_reject(
     if not result.valid:
         if statistics is not None:
             statistics.record(move, accepted=False)
+            statistics.record_pruned_candidate()
         return None
     if statistics is not None:
         statistics.record(move, accepted=True)
@@ -140,13 +157,18 @@ def end_move(
     distance = abs(target_coordinate[0] - anchor[0]) + abs(
         target_coordinate[1] - anchor[1]
     )
-    if (
-        target_coordinate == structure.coordinates[residue_index]
-        or distance != 1
-        or target_coordinate in occupied
-    ):
+    if target_coordinate == structure.coordinates[residue_index]:
+        if statistics is not None:
+            statistics.record("end", accepted=True)
+            statistics.record_duplicate()
+        return None
+    if distance != 1 or target_coordinate in occupied:
         if statistics is not None:
             statistics.record("end", accepted=False)
+            if target_coordinate in occupied:
+                statistics.record_collision_rejection()
+            else:
+                statistics.record_pruned_candidate()
         return None
 
     coordinates = list(structure.coordinates)
@@ -182,9 +204,15 @@ def corner_move(
         previous[0] + following[0] - current[0],
         previous[1] + following[1] - current[1],
     )
-    if target == current or target in occupied:
+    if target == current:
+        if statistics is not None:
+            statistics.record("corner", accepted=True)
+            statistics.record_duplicate()
+        return None
+    if target in occupied:
         if statistics is not None:
             statistics.record("corner", accepted=False)
+            statistics.record_collision_rejection()
         return None
 
     coordinates = list(structure.coordinates)
@@ -261,6 +289,7 @@ def crankshaft_move(
     if not proposals:
         if statistics is not None:
             statistics.record("crankshaft", accepted=False)
+            statistics.record_pruned_candidate()
         return None
 
     generator = rng if rng is not None else random.Random()
@@ -309,6 +338,8 @@ def generate_neighborhood(
         validation = validate_structure(candidate, constraints=constraints)
         if not validation.valid:
             reject(move)
+            if statistics is not None:
+                statistics.record_pruned_candidate()
             return
         if statistics is not None:
             statistics.record(move, accepted=True)
@@ -319,7 +350,16 @@ def generate_neighborhood(
         )
         if key == source_key or key in candidates:
             if statistics is not None:
-                statistics.record_duplicate()
+                existing = (
+                    structure
+                    if key == source_key
+                    else candidates[key]
+                )
+                statistics.record_duplicate(
+                    symmetry_duplicate=(
+                        candidate.coordinates != existing.coordinates
+                    )
+                )
             return
         candidates[key] = candidate
 
@@ -337,11 +377,15 @@ def generate_neighborhood(
             for dx, dy in DIRECTION_VECTORS.values():
                 _check_deadline(deadline)
                 target = (anchor_x + dx, anchor_y + dy)
-                if (
-                    target == structure.coordinates[terminal_index]
-                    or target in occupied
-                ):
+                if target == structure.coordinates[terminal_index]:
+                    if statistics is not None:
+                        statistics.record("end", accepted=True)
+                        statistics.record_duplicate()
+                    continue
+                if target in occupied:
                     reject("end")
+                    if statistics is not None:
+                        statistics.record_collision_rejection()
                     continue
                 coordinates = list(structure.coordinates)
                 coordinates[terminal_index] = target
@@ -359,8 +403,15 @@ def generate_neighborhood(
                 previous[0] + following[0] - current[0],
                 previous[1] + following[1] - current[1],
             )
-            if target == current or target in occupied:
+            if target == current:
+                if statistics is not None:
+                    statistics.record("corner", accepted=True)
+                    statistics.record_duplicate()
+                continue
+            if target in occupied:
                 reject("corner")
+                if statistics is not None:
+                    statistics.record_collision_rejection()
                 continue
             coordinates = list(structure.coordinates)
             coordinates[residue_index] = target
@@ -399,6 +450,8 @@ def generate_neighborhood(
                     continue
                 if first in fixed_occupied or second in fixed_occupied:
                     reject("crankshaft")
+                    if statistics is not None:
+                        statistics.record_collision_rejection()
                     continue
                 coordinates = list(structure.coordinates)
                 coordinates[start_index] = first

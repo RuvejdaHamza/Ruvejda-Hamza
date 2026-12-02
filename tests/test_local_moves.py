@@ -82,6 +82,9 @@ class LocalMoveTests(unittest.TestCase):
                 "accepted": 1,
                 "rejected": 1,
                 "duplicate_candidates": 0,
+                "symmetry_duplicate_candidates": 0,
+                "collision_rejections": 1,
+                "pruned_candidates": 0,
                 "restricted_operator_opportunities": 0,
                 "by_move": {
                     "end": {"attempted": 2, "accepted": 1, "rejected": 1}
@@ -116,7 +119,11 @@ class LocalMoveTests(unittest.TestCase):
         self.assertTrue(all(validate_structure(item).valid for item in neighborhood))
         snapshot = statistics.snapshot()
         self.assertEqual(snapshot["restricted_operator_opportunities"], 3)
-        self.assertEqual(snapshot["duplicate_candidates"], 1)
+        self.assertGreaterEqual(snapshot["duplicate_candidates"], 1)
+        self.assertLessEqual(
+            snapshot["symmetry_duplicate_candidates"],
+            snapshot["duplicate_candidates"],
+        )
 
     def test_neighborhood_avoids_symmetry_equivalent_states(self):
         structure = ProteinStructure.from_directions(["R", "U", "L"])

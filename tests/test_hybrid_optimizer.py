@@ -56,6 +56,21 @@ class HybridOptimizerTests(unittest.TestCase):
             result.generated_candidates,
             result.valid_candidates + result.invalid_candidates,
         )
+        self.assertEqual(
+            result.total_generated_candidates,
+            result.total_valid_candidates + result.total_invalid_candidates,
+        )
+        self.assertEqual(
+            result.collision_rejected_candidates
+            + result.exact_duplicate_candidates
+            + result.symmetry_duplicates_eliminated
+            + result.pruned_candidates,
+            result.total_generated_candidates
+            - result.total_valid_candidates
+            + result.exact_duplicate_candidates
+            + result.symmetry_duplicates_eliminated,
+        )
+        self.assertLessEqual(result.explored_candidates, result.energy_evaluations)
         self.assertLessEqual(result.best_energy, result.initial_population_best_energy)
         self.assertGreaterEqual(result.local_search_calls, result.local_search_replacements)
         self.assertGreaterEqual(result.execution_time_seconds, 0)

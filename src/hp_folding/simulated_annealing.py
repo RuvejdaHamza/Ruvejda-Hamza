@@ -18,6 +18,7 @@ from time import perf_counter
 from .evaluation_budget import EvaluationBudget
 from .search_space import IncrementalEnergyTracker
 from .local_moves import MoveStatistics, generate_neighborhood
+from .search_space import translated_walk_key
 from .structure import (
     ProteinStructure,
     StructureConstraints,
@@ -100,6 +101,11 @@ class SimulatedAnnealingResult:
     energy_evaluations: int
     local_move_attempts: int
     duplicate_candidates_avoided: int
+    exact_duplicate_candidates: int
+    symmetry_duplicate_candidates: int
+    collision_rejected_candidates: int
+    pruned_candidates: int
+    explored_candidates: int
     restricted_operator_opportunities: int
     incremental_neighbor_checks: int
     full_scan_neighbor_checks_estimate: int
@@ -133,6 +139,7 @@ def run_simulated_annealing(
     evaluation_budget: EvaluationBudget | None = None,
     constraints: StructureConstraints | None = None,
     deadline: float | None = None,
+    _explored_structures: set[bytes] | None = None,
 ) -> SimulatedAnnealingResult:
     # Kërkon strukturë më të mirë me ftohje graduale.
     """Optimize a valid initial structure with a geometric cooling schedule.
@@ -165,6 +172,8 @@ def run_simulated_annealing(
     if evaluation_budget is not None and not evaluation_budget.try_consume():
         raise ValueError("Evaluation budget is exhausted before initial scoring.")
     energy_tracker = IncrementalEnergyTracker(hp_sequence, initial_structure, epsilon)
+    explored = _explored_structures if _explored_structures is not None else set()
+    explored.add(translated_walk_key(initial_structure))
     initial_energy = energy_tracker.energy
     generator = rng if rng is not None else random.Random(settings.seed)
     current_structure = initial_structure
@@ -265,6 +274,7 @@ def run_simulated_annealing(
                 termination_reason = "evaluation_budget"
                 break
             energy_delta = energy_tracker.evaluate_validated(candidate)
+            explored.add(translated_walk_key(candidate))
             candidate_energy = energy_delta.energy
             energy_evaluations += 1
             delta_energy = energy_delta.delta_energy
@@ -301,6 +311,11 @@ def run_simulated_annealing(
                 break
 
     elapsed = perf_counter() - start_time
+    move_counts = move_statistics.snapshot()
+    duplicate_count = int(move_counts["duplicate_candidates"])
+    symmetry_duplicate_count = int(
+        move_counts["symmetry_duplicate_candidates"]
+    )
     return SimulatedAnnealingResult(
         algorithm="simulated_annealing",
         best_structure=best_structure,
@@ -314,7 +329,12 @@ def run_simulated_annealing(
         rejected_moves=rejected_moves,
         energy_evaluations=energy_evaluations,
         local_move_attempts=int(move_statistics.snapshot()["attempted"]),
-        duplicate_candidates_avoided=int(move_statistics.snapshot()["duplicate_candidates"]),
+        duplicate_candidates_avoided=duplicate_count,
+        exact_duplicate_candidates=duplicate_count - symmetry_duplicate_count,
+        symmetry_duplicate_candidates=symmetry_duplicate_count,
+        collision_rejected_candidates=int(move_counts["collision_rejections"]),
+        pruned_candidates=int(move_counts["pruned_candidates"]),
+        explored_candidates=len(explored),
         restricted_operator_opportunities=int(
             move_statistics.snapshot()["restricted_operator_opportunities"]
         ),

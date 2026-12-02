@@ -243,6 +243,24 @@ e shkallëzimit; 3D mund të provohet dhe krahasohet në faqen web. Tabela web
 tregon energjinë, numrin e kandidatëve të gjeneruar/të vlefshëm/të
 pavlefshëm, evaluimet, kohën dhe memorien e gjurmuar.
 
+CSV-të e eksperimenteve përfshijnë numrin e kandidatëve të refuzuar si
+përplasje, dublikatat e sakta, dublikatat ekuivalente nga simetria dhe
+kandidatët e tjerë të hequr nga filtrimi/pruning. Këto janë kategori pa
+mbivendosje: dublikatat e simetrisë nuk përfshihen te dublikatat e sakta,
+përplasjet nuk përsëriten te pruning dhe pruning numëron refuzime të tjera
+kandidate (p.sh. filtrat e kufizimeve ose buxhetit). `eliminated_fraction`
+është shuma e tyre pjesëtuar me **kandidatët e gjeneruar** në atë ekzekutim;
+nuk është përqindje e hapësirës së plotë të kërkimit.
+`explored_candidates` numëron strukturat unike që morën vlerësim energjie.
+Krahasohet me kufirin teorik të ecjeve vetëshmangëse në rrjetë katrore,
+`4 * 3^(N-2)` për gjatësi `N >= 2` (dhe 1 për `N = 1`). Raportohet
+`explored_fraction` dhe forma `log10_explored_fraction` për vlera shumë të
+vogla. Ky është vetëm një kufi i sipërm teorik, jo madhësia e saktë e
+hapësirës së kërkimit për modelin apo algoritmin. Hapat e koordinatave të
+shmangur pas zbulimit të përplasjes maten veçmas dhe nuk numërohen dy herë si
+kandidatë të eliminuar. Grafiku `search_space_metrics_vs_length.png` paraqet
+të dy raportet sipas gjatësisë dhe algoritmit.
+
 Për të ekzekutuar testet:
 
 ```powershell

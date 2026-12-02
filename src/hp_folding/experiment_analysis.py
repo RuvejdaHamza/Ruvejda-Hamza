@@ -12,6 +12,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from .search_space import (
+    log10_theoretical_saw_upper_bound,
+    theoretical_saw_upper_bound,
+)
+
 
 _REQUIRED_COLUMNS = {
     "case_id",
@@ -40,6 +45,12 @@ _NUMERIC_COLUMNS = (
     "generated_candidates",
     "valid_candidates",
     "invalid_candidates",
+    "collision_rejected_candidates",
+    "exact_duplicate_candidates",
+    "symmetry_duplicate_candidates",
+    "pruned_candidates",
+    "eliminated_candidates",
+    "explored_candidates",
     "energy_evaluations",
 )
 _INTEGER_COLUMNS = (
@@ -48,6 +59,12 @@ _INTEGER_COLUMNS = (
     "generated_candidates",
     "valid_candidates",
     "invalid_candidates",
+    "collision_rejected_candidates",
+    "exact_duplicate_candidates",
+    "symmetry_duplicate_candidates",
+    "pruned_candidates",
+    "eliminated_candidates",
+    "explored_candidates",
     "energy_evaluations",
 )
 
@@ -105,6 +122,8 @@ def _prepare_runs(runs: pd.DataFrame) -> pd.DataFrame:
 
     prepared = runs.copy()
     for column in _NUMERIC_COLUMNS:
+        if column not in prepared:
+            continue
         original = prepared[column]
         converted = pd.to_numeric(original, errors="coerce")
         malformed = original.notna() & converted.isna()
@@ -113,6 +132,8 @@ def _prepare_runs(runs: pd.DataFrame) -> pd.DataFrame:
         prepared[column] = converted
 
     for column in _INTEGER_COLUMNS:
+        if column not in prepared:
+            continue
         observed = prepared[column].dropna()
         if (observed % 1 != 0).any():
             raise ValueError(f"Column {column!r} must contain whole numbers.")
@@ -121,6 +142,65 @@ def _prepare_runs(runs: pd.DataFrame) -> pd.DataFrame:
     if (prepared["protein_length"] < 1).any():
         raise ValueError("protein_length must be positive.")
     prepared["protein_length"] = prepared["protein_length"].astype(int)
+    for column in (
+        "collision_rejected_candidates",
+        "exact_duplicate_candidates",
+        "symmetry_duplicate_candidates",
+        "pruned_candidates",
+        "explored_candidates",
+    ):
+        if column not in prepared:
+            prepared[column] = np.nan
+    for column in (
+        "collision_rejected_candidates",
+        "exact_duplicate_candidates",
+        "symmetry_duplicate_candidates",
+        "pruned_candidates",
+        "explored_candidates",
+    ):
+        prepared[column] = pd.to_numeric(prepared[column], errors="coerce")
+        observed = prepared[column].dropna()
+        if (observed % 1 != 0).any() or (observed < 0).any():
+            raise ValueError(f"Column {column!r} must contain non-negative integers.")
+    categories = prepared[
+        [
+            "collision_rejected_candidates",
+            "exact_duplicate_candidates",
+            "symmetry_duplicate_candidates",
+            "pruned_candidates",
+        ]
+    ]
+    prepared["eliminated_candidates"] = categories.sum(
+        axis=1, min_count=len(categories.columns)
+    )
+    prepared["eliminated_fraction"] = (
+        prepared["eliminated_candidates"]
+        .div(prepared["generated_candidates"])
+        .where(prepared["generated_candidates"] > 0)
+    )
+    prepared["theoretical_saw_upper_bound"] = prepared[
+        "protein_length"
+    ].map(theoretical_saw_upper_bound)
+    prepared["log10_theoretical_saw_upper_bound"] = prepared[
+        "protein_length"
+    ].map(log10_theoretical_saw_upper_bound)
+    prepared["log10_explored_fraction"] = [
+        np.log10(explored) - bound_log
+        if pd.notna(explored) and explored > 0
+        else np.nan
+        for explored, bound_log in zip(
+            prepared["explored_candidates"],
+            prepared["log10_theoretical_saw_upper_bound"],
+        )
+    ]
+    prepared["explored_fraction"] = [
+        10**fraction_log
+        if pd.notna(fraction_log) and fraction_log > -323
+        else 0.0
+        if pd.notna(fraction_log)
+        else np.nan
+        for fraction_log in prepared["log10_explored_fraction"]
+    ]
     prepared["status"] = prepared["status"].astype(str)
     prepared["valid_best_structure"] = prepared[
         "valid_best_structure"
@@ -192,6 +272,8 @@ def _summary_group(group: pd.DataFrame, keys: dict[str, Any]) -> dict[str, Any]:
         if pd.notna(generated) and generated > 0 and pd.notna(invalid_candidates)
         else np.nan
     )
+    generated = group["generated_candidates"].sum(min_count=1)
+    eliminated = group["eliminated_candidates"].sum(min_count=1)
 
     return {
         **keys,
@@ -215,6 +297,37 @@ def _summary_group(group: pd.DataFrame, keys: dict[str, Any]) -> dict[str, Any]:
         "mean_generated_candidates": group["generated_candidates"].mean(),
         "mean_valid_candidates": group["valid_candidates"].mean(),
         "mean_invalid_candidates": group["invalid_candidates"].mean(),
+        "mean_collision_rejected_candidates": group[
+            "collision_rejected_candidates"
+        ].mean(),
+        "mean_exact_duplicate_candidates": group[
+            "exact_duplicate_candidates"
+        ].mean(),
+        "mean_symmetry_duplicate_candidates": group[
+            "symmetry_duplicate_candidates"
+        ].mean(),
+        "mean_pruned_candidates": group["pruned_candidates"].mean(),
+        "mean_eliminated_candidates": group["eliminated_candidates"].mean(),
+        "eliminated_fraction": (
+            eliminated / generated
+            if pd.notna(generated) and generated > 0 and pd.notna(eliminated)
+            else np.nan
+        ),
+        "mean_eliminated_fraction": group["eliminated_fraction"].mean(),
+        "mean_explored_candidates": group["explored_candidates"].mean(),
+        "mean_explored_fraction": group["explored_fraction"].mean(),
+        "mean_log10_explored_fraction": group[
+            "log10_explored_fraction"
+        ].mean(),
+        "theoretical_saw_upper_bound_min": group[
+            "theoretical_saw_upper_bound"
+        ].min(),
+        "theoretical_saw_upper_bound_max": group[
+            "theoretical_saw_upper_bound"
+        ].max(),
+        "mean_log10_theoretical_saw_upper_bound": group[
+            "log10_theoretical_saw_upper_bound"
+        ].mean(),
         "mean_energy_evaluations": group["energy_evaluations"].mean(),
         "total_energy_evaluations": group["energy_evaluations"].sum(min_count=1),
         "candidate_validity_percentage": candidate_validity,
@@ -488,6 +601,58 @@ def _save_candidate_plot(summary: pd.DataFrame, path: Path) -> None:
         ax.legend()
         ax.grid(axis="y", alpha=0.25)
     ax.set_title("Valid versus invalid candidate proposals")
+    fig.tight_layout()
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+
+
+def _save_search_space_plot(summary: pd.DataFrame, path: Path) -> None:
+    # Krahason eliminimin e kandidatëve dhe eksplorimin e kufirit SAW.
+    fig, axes = plt.subplots(2, 1, figsize=(9, 8), sharex=True)
+    if summary.empty:
+        for ax in axes:
+            _save_empty_plot(ax, "No search-space measurements")
+    else:
+        has_elimination = False
+        has_exploration = False
+        for algorithm, group in summary.groupby("algorithm", sort=True):
+            ordered = group.sort_values("protein_length")
+            eliminated = ordered["mean_eliminated_fraction"].to_numpy(
+                dtype=float
+            )
+            explored_log = ordered[
+                "mean_log10_explored_fraction"
+            ].to_numpy(dtype=float)
+            if np.isfinite(eliminated).any():
+                axes[0].plot(
+                    ordered["protein_length"],
+                    eliminated * 100,
+                    marker="o",
+                    label=str(algorithm),
+                )
+                has_elimination = True
+            if np.isfinite(explored_log).any():
+                axes[1].plot(
+                    ordered["protein_length"],
+                    explored_log,
+                    marker="o",
+                    label=str(algorithm),
+                )
+                has_exploration = True
+        if has_elimination:
+            axes[0].set_ylabel("Eliminated / generated candidates (%)")
+            axes[0].legend()
+            axes[0].grid(True, alpha=0.25)
+        else:
+            _save_empty_plot(axes[0], "No elimination measurements")
+        if has_exploration:
+            axes[1].set_ylabel("log10(explored / theoretical SAW bound)")
+            axes[1].legend()
+            axes[1].grid(True, alpha=0.25)
+        else:
+            _save_empty_plot(axes[1], "No explored-state measurements")
+    axes[1].set_xlabel("Protein length (residues)")
+    fig.suptitle("Candidate elimination and theoretical search-space exploration")
     fig.tight_layout()
     fig.savefig(path, dpi=160)
     plt.close(fig)
@@ -770,6 +935,7 @@ def analyze_experiment_results(
         plot_dir / "memory_vs_length.png",
         plot_dir / "convergence_curves.png",
         plot_dir / "valid_vs_invalid_candidates.png",
+        plot_dir / "search_space_metrics_vs_length.png",
         plot_dir / "algorithm_comparison_by_case.png",
     )
     _save_length_plot(
@@ -797,7 +963,8 @@ def analyze_experiment_results(
     )
     _save_convergence_plot(convergence, plot_paths[3])
     _save_candidate_plot(algorithm_summary, plot_paths[4])
-    _save_case_comparison(case_comparison, plot_paths[5])
+    _save_search_space_plot(length_summary, plot_paths[5])
+    _save_case_comparison(case_comparison, plot_paths[6])
 
     return ExperimentAnalysis(
         algorithm_summary=algorithm_summary,

@@ -29,6 +29,10 @@ from .simulated_annealing import (
     SimulatedAnnealingResult,
     run_simulated_annealing,
 )
+from .search_space import (
+    log10_theoretical_saw_upper_bound,
+    theoretical_saw_upper_bound,
+)
 from .structure import (
     generate_random_valid_structure,
     validate_structure,
@@ -413,8 +417,8 @@ def _run_one(
                 "iterations": result.iterations,
                 "generated_candidates": result.local_move_attempts,
                 "valid_candidates": (
-                    result.local_move_attempts
-                    - result.invalid_candidate_structures
+                    result.valid_candidate_structures
+                    + result.duplicate_candidates_avoided
                 ),
                 "valid_candidate_structures": (
                     result.valid_candidate_structures
@@ -428,6 +432,17 @@ def _run_one(
                 "termination_reason": result.termination_reason,
                 "energy_evaluations": result.energy_evaluations,
                 "invalid_candidates": result.invalid_candidate_structures,
+                "collision_rejected_candidates": (
+                    result.collision_rejected_candidates
+                ),
+                "exact_duplicate_candidates": (
+                    result.exact_duplicate_candidates
+                ),
+                "symmetry_duplicate_candidates": (
+                    result.symmetry_duplicate_candidates
+                ),
+                "pruned_candidates": result.pruned_candidates,
+                "explored_candidates": result.explored_candidates,
             }
         elif algorithm == "genetic_algorithm":
             config = ga_config
@@ -470,6 +485,17 @@ def _run_one(
                 "energy_evaluations": result.energy_evaluations,
                 "valid_candidates": result.valid_candidates,
                 "invalid_candidates": result.invalid_candidates,
+                "collision_rejected_candidates": (
+                    result.early_collision_rejections
+                ),
+                "exact_duplicate_candidates": (
+                    result.exact_duplicate_candidates
+                ),
+                "symmetry_duplicate_candidates": (
+                    result.symmetry_duplicate_candidates
+                ),
+                "pruned_candidates": result.pruned_candidates,
+                "explored_candidates": result.explored_candidates,
             }
         elif algorithm == "hybrid_ga_sa":
             config = hybrid_config
@@ -511,10 +537,7 @@ def _run_one(
                 "final_population_average_energy": (
                     result.final_population_average_energy
                 ),
-                "generated_candidates": (
-                    result.generated_candidates
-                    + result.local_search_move_attempts
-                ),
+                "generated_candidates": result.total_generated_candidates,
                 "valid_candidate_structures": (
                     result.valid_candidates
                     + result.local_search_valid_candidates
@@ -532,15 +555,19 @@ def _run_one(
                 ),
                 "termination_reason": result.termination_reason,
                 "energy_evaluations": result.energy_evaluations,
-                "valid_candidates": (
-                    result.valid_candidates
-                    + result.local_search_move_attempts
-                    - result.local_search_invalid_candidates
+                "valid_candidates": result.total_valid_candidates,
+                "invalid_candidates": result.total_invalid_candidates,
+                "collision_rejected_candidates": (
+                    result.collision_rejected_candidates
                 ),
-                "invalid_candidates": (
-                    result.invalid_candidates
-                    + result.local_search_invalid_candidates
+                "exact_duplicate_candidates": (
+                    result.exact_duplicate_candidates
                 ),
+                "symmetry_duplicate_candidates": (
+                    result.symmetry_duplicates_eliminated
+                ),
+                "pruned_candidates": result.pruned_candidates,
+                "explored_candidates": result.explored_candidates,
             }
         else:
             raise ValueError(f"Unknown algorithm: {algorithm}")
@@ -583,6 +610,38 @@ def _run_one(
     )
     valid_candidates = details.get("valid_candidates")
     invalid_candidates = details.get("invalid_candidates")
+    generated_candidates = details.get("generated_candidates")
+    collision_rejected = details.get("collision_rejected_candidates", 0)
+    exact_duplicates = details.get("exact_duplicate_candidates", 0)
+    symmetry_duplicates = details.get("symmetry_duplicate_candidates", 0)
+    pruned_candidates = details.get("pruned_candidates", 0)
+    explored_candidates = details.get("explored_candidates", 0)
+    eliminated_candidates = (
+        collision_rejected
+        + exact_duplicates
+        + symmetry_duplicates
+        + pruned_candidates
+    )
+    eliminated_fraction = (
+        eliminated_candidates / generated_candidates
+        if generated_candidates
+        else None
+    )
+    saw_bound = theoretical_saw_upper_bound(case.length)
+    log10_saw_bound = log10_theoretical_saw_upper_bound(case.length)
+    log10_explored_fraction = (
+        math.log10(explored_candidates) - log10_saw_bound
+        if explored_candidates
+        else None
+    )
+    explored_fraction = (
+        10**log10_explored_fraction
+        if log10_explored_fraction is not None
+        and log10_explored_fraction > -323
+        else 0.0
+        if log10_explored_fraction is not None
+        else None
+    )
     return {
         "case_id": case.case_id,
         "sequence_type": case.sequence_type,
@@ -610,6 +669,17 @@ def _run_one(
         "valid_best_structure": valid_best,
         "valid_candidates": valid_candidates,
         "invalid_candidates": invalid_candidates,
+        "collision_rejected_candidates": collision_rejected,
+        "exact_duplicate_candidates": exact_duplicates,
+        "symmetry_duplicate_candidates": symmetry_duplicates,
+        "pruned_candidates": pruned_candidates,
+        "eliminated_candidates": eliminated_candidates,
+        "eliminated_fraction": eliminated_fraction,
+        "explored_candidates": explored_candidates,
+        "theoretical_saw_upper_bound": saw_bound,
+        "log10_theoretical_saw_upper_bound": log10_saw_bound,
+        "explored_fraction": explored_fraction,
+        "log10_explored_fraction": log10_explored_fraction,
         "energy_evaluations": result_evaluations,
         "convergence_evaluations_to_best": convergence_evaluations,
         "energy_budget_limit": energy_budget,
@@ -647,6 +717,28 @@ def summarize_results(runs: pd.DataFrame) -> pd.DataFrame:
         generated_candidates_mean=("generated_candidates", "mean"),
         valid_candidates_mean=("valid_candidates", "mean"),
         invalid_candidates_mean=("invalid_candidates", "mean"),
+        collision_rejected_candidates_mean=(
+            "collision_rejected_candidates",
+            "mean",
+        ),
+        exact_duplicate_candidates_mean=("exact_duplicate_candidates", "mean"),
+        symmetry_duplicate_candidates_mean=(
+            "symmetry_duplicate_candidates",
+            "mean",
+        ),
+        pruned_candidates_mean=("pruned_candidates", "mean"),
+        eliminated_candidates_mean=("eliminated_candidates", "mean"),
+        generated_candidates_total=("generated_candidates", "sum"),
+        eliminated_candidates_total=("eliminated_candidates", "sum"),
+        eliminated_fraction_mean=("eliminated_fraction", "mean"),
+        explored_candidates_mean=("explored_candidates", "mean"),
+        explored_fraction_mean=("explored_fraction", "mean"),
+        log10_explored_fraction_mean=("log10_explored_fraction", "mean"),
+        theoretical_saw_upper_bound=("theoretical_saw_upper_bound", "first"),
+        log10_theoretical_saw_upper_bound=(
+            "log10_theoretical_saw_upper_bound",
+            "first",
+        ),
         energy_evaluations_mean=("energy_evaluations", "mean"),
         convergence_evaluations_to_best_mean=(
             "convergence_evaluations_to_best",
@@ -654,6 +746,10 @@ def summarize_results(runs: pd.DataFrame) -> pd.DataFrame:
         ),
     ).reset_index()
     summary["success_rate"] = summary["successful_runs"] / summary["runs"]
+    summary["eliminated_fraction"] = (
+        summary["eliminated_candidates_total"]
+        / summary["generated_candidates_total"].replace(0, math.nan)
+    )
     return summary
 
 

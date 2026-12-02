@@ -181,6 +181,16 @@ class SimulatedAnnealingTests(unittest.TestCase):
             + result.invalid_candidate_structures
             + result.duplicate_candidates_avoided,
         )
+        self.assertEqual(
+            result.exact_duplicate_candidates
+            + result.symmetry_duplicate_candidates,
+            result.duplicate_candidates_avoided,
+        )
+        self.assertEqual(
+            result.collision_rejected_candidates + result.pruned_candidates,
+            result.invalid_candidate_structures,
+        )
+        self.assertLessEqual(result.explored_candidates, result.energy_evaluations)
 
     def test_unknown_move_type_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "move_types"):
