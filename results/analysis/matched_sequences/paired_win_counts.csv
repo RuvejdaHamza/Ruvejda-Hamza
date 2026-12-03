@@ -1,0 +1,4 @@
+algorithm_a,algorithm_b,paired_runs,a_better,tie,b_better,mean_energy_a_minus_b
+genetic_algorithm,hybrid_ga_sa,400,79,270,51,-0.145
+genetic_algorithm,simulated_annealing,400,191,199,10,-1.1375
+hybrid_ga_sa,simulated_annealing,400,178,205,17,-0.9925

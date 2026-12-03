@@ -320,6 +320,40 @@ energjia më e mirë e ruajtur gjatë kërkimit është masë më e dobishme:
 gjendja përfundimtare mund të jetë më e keqe pas pranimit të lëvizjeve në
 ngjitje.
 
+### Krahasimi i çiftuar për sekuenca identike
+
+Për krahasim të drejtë u përdor skripti
+`scripts/analyze_matched_sequences.py`. Ai mban vetëm ekzekutimet kur GA,
+hibridi dhe SA kanë të njëjtën sekuencë, rast prove, numër përsëritjeje,
+seed bazë dhe buxhet; çdo ekzekutim ka 200 vlerësime energjie. Të dhënat
+arkivuara përmbajnë 40 raste/sekuenca, secila me 10 përsëritje për algoritëm,
+pra 400 grupe të plota treshe (1,200 ekzekutime). Nuk u hoq asnjë rast nga
+arkivi, sepse të gjitha plotësojnë kushtin e përputhjes. Nëse të dhënat
+ndryshojnë, skripti përjashton grupet pa të tre algoritmat.
+
+| Gjatësia | GA: energjia mesatare më e mirë | Hibridi | SA |
+|---:|---:|---:|---:|
+| 8 | -1.625 | -1.612 | -1.562 |
+| 12 | -2.900 | -2.662 | -2.312 |
+| 16 | -4.162 | -4.112 | -3.138 |
+| 20 | -5.012 | -4.862 | -3.338 |
+| 30 | -7.350 | -7.075 | -5.012 |
+
+Në këto sekuenca, GA ka energjinë mesatare më të ulët për secilën gjatësi.
+Në krahasimin çift më çift të 400 ekzekutimeve përkatëse, GA ishte më i mirë
+se hibridi në 79 raste, barazoi në 270 dhe ishte më i dobët në 51. Kundrejt
+SA-së, GA ishte më i mirë në 191, barazoi në 199 dhe ishte më i dobët në 10.
+Kjo përshkruan vetëm këtë grup eksperimentesh; nuk garanton të njëjtën renditje
+për sekuenca ose seed-e të tjera.
+
+Skedarët e riprodhueshëm janë te `results/analysis/matched_sequences/`:
+`matched_runs.csv`, `same_sequence_summary.csv`, `paired_win_counts.csv` dhe
+dy grafikët më poshtë.
+
+![Energjia sipas gjatësisë për sekuenca dhe përsëritje të përputhura](results/analysis/matched_sequences/plots/matched_energy_by_length.png)
+
+![Energjia mesatare e secilës sekuencë identike për secilin algoritëm](results/analysis/matched_sequences/plots/matched_energy_by_sequence.png)
+
 ### Optimumi i saktë për sekuencat e shkurtra
 
 Për tetë sekuencat HP të dallueshme me gjatësi 8, u enumeruan të gjitha

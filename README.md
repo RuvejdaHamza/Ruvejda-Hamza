@@ -225,7 +225,14 @@ konvergjencën, kandidatët e vlefshëm/pavlefshëm dhe krahasimin sipas rastit:
 $env:PYTHONPATH = "src"
 python -m hp_folding.experiment_runner
 python -m hp_folding.experiment_analysis results\experiment_runs.csv --output-dir results\analysis
+python scripts/analyze_matched_sequences.py
 ```
+
+Skripti i sekuencave të përputhura mban vetëm grupet e plota SA, GA dhe hibrid
+me sekuencë, rast, përsëritje, seed bazë dhe buxhet identik. Ai krijon të
+dhënat e filtruara, përmbledhjen për secilën sekuencë, numërimin e fitoreve
+çift më çift dhe dy grafikë te `results\analysis\matched_sequences\`.
+Në arkiv, të 40 rastet përputhen mes tri algoritmeve (400 treshe ekzekutimesh).
 
 Grafikët gjenden te `results\analysis\plots\`; tabelat CSV te
 `results\analysis\`. Përdorimi i disa gjatësive dhe seed-eve ndihmon të
