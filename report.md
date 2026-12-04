@@ -11,12 +11,7 @@ funksionit objektiv. CSV-ja u krijua përpara se të shtoheshin kolonat e reja
 dyshuara; vlerat që nuk mund të rikuperohen nga këto skedarë shënohen si të
 pamundura për t'u matur, jo si vlerësime.
 
-Direktoria `results/` nuk përmban matricë eksperimentesh 2D me buxhete të
-ndryshme dhe as CSV me ekzekutime 3D. Prandaj, raporti nuk mund të paraqesë
-krahasim të matur mes buxheteve apo mes 2D dhe 3D. Diskutimi për 3D mbështetet
-vetëm te implementimi dhe kufijtë teorikë të ecjeve. Konkretisht, CSV-të e
-arkivuara nuk përfshijnë buxhetet e kërkuara 2,000, 10,000 dhe 50,000
-vlerësime.
+Arkivi kryesor nuk përmban studim me disa buxhete. Ai nuk përfshin buxhetet e kërkuara 2,000, 10,000 dhe 50,000 vlerësime; prandaj nuk mund të nxirret krahasim empirik mes buxheteve nga ai grup të dhënash.
 
 ## 1. Formulimi i problemit dhe paraqitja HP në rrjetë
 
@@ -43,7 +38,7 @@ lidhshmërinë e zinxhirit dhe parandalojnë mbivendosjen e mbetjeve.
 
 ## 2. Funksioni i energjisë
 
-Për konformacionin e vlefshëm `S`, implementimet 2D dhe 3D përdorin:
+Për konformacionin e vlefshëm `S`, modeli 2D përdor:
 
 ```text
 E(S) = -epsilon * C_HH(S)
@@ -214,16 +209,6 @@ arriten përmes propozimeve të ndryshme lokale. Numëruesit e rinj nevojiten
 për t'i ndarë këto efekte dhe për t'i krahasuar me rigorozitet; CSV-ja e
 vjetër nuk e mbështet këtë krahasim.
 
-Kufiri përkatës në 3D është `6 * 5^(N-2)`. Tabela paraqet logaritmin me bazë
-10 të kufirit për të treguar rritjen dimensionale pa shtypur numra shumë të
-mëdhenj:
-
-| Gjatësia N | log10 i kufirit të sipërm 2D | log10 i kufirit të sipërm 3D |
-|---:|---:|---:|
-| 8 | 3.465 | 4.972 |
-| 20 | 9.190 | 13.360 |
-| 30 | 13.961 | 20.349 |
-
 ## 5. Kompleksiteti kohor dhe hapësinor; shkallëzimi i matur
 
 Le të jetë `N` gjatësia e sekuencës, `B` buxheti i vlerësimeve të energjisë,
@@ -246,12 +231,6 @@ kufi konservator për punën e kandidatëve të GA-së është `O(B^2 * N)`.
 Hibridi ka të njëjtin kufi riprovimesh, të kombinuar me deri në `B`
 iteracione SA. Këto janë kufij të implementimit, jo parashikime të kohës së
 zakonshme.
-
-Në 3D, një lëvizje pivot rrotullon një pjesë të zinxhirit dhe validon
-rezultatin në `O(N)`. SA në 3D riprovon deri në 20 propozime pivot për fqinj,
-kufi konstant; prandaj puna për vlerësim është `O(N)`. GA në 3D gjithashtu
-dekodon dhe vlerëson kandidatët në `O(N)`. Implementimi dhe parametrizimi i
-3D-së janë të veçantë dhe nuk përfshihen në tabelat e kohës 2D.
 
 ### Koha dhe memoria e matur në 2D
 
@@ -414,17 +393,51 @@ kryesore e arkivuar ka vetëm një vlerë buxheti (200) dhe direktoria e
 rezultateve nuk përmban CSV të studimit të buxheteve. Nga këto të dhëna nuk
 mund të nxirret kurbë mes buxheteve.
 
-### Krahasimi 2D me 3D
+### Eksperiment shtesë me sekuenca më të gjata
 
-Implementimi 3D përdor rrjetë kubike me gjashtë drejtime të mundshme për
-hapin e parë dhe deri në pesë zgjedhje në çdo hap pasues kur përjashtohet
-kthimi i menjëhershëm. Kufiri i ecjeve rritet si `6 * 5^(N-2)`, më shpejt se
-kufiri 2D. Kërkimi lokal 3D përdor rrotullime pivot, kurse lagjja e SA-së
-2D përdor lëvizje skaji, këndi dhe crankshaft. Edhe pse të dy dimensionet
-përdorin të njëjtin funksion energjie të kontakteve HP, depoja nuk përmban
-të dhëna të krahasueshme të ekzekutimeve 3D. Prandaj, nuk justifikohet
-asnjë krahasim empirik 2D-3D për cilësinë, kohën, memorien apo gjendjet e
-eksploruara.
+Për të parë si sillen algoritmet në zinxhirë më të gjatë, u ekzekutuan sërish
+SA, GA dhe hibridi GA + SA në të njëjtat katër raste: dy gjatësi të sekuencës
+sintetike `syn_H70` (40 dhe 50 mbetje) dhe dy prefikse të proteinës reale HBB
+(40 dhe 50 mbetje). Çdo rast u përsërit tri herë për secilin algoritëm. Të
+36 ekzekutimet përfunduan me strukturë të vlefshme dhe secili përdori saktësisht
+500 vlerësime energjie. Seed-et bazë u përputhën për krahasimet çift më çift.
+Energjia më e ulët, pra më negative, tregon rezultat më të mirë sipas modelit HP.
+
+| Gjatësia | Algoritmi | Energjia mesatare më e mirë | Koha mediane (sekonda) |
+|---:|---|---:|---:|
+| 40 | GA | -14.00 | 0.31 |
+| 40 | Hibridi GA + SA | -13.33 | 20.29 |
+| 40 | SA | -10.33 | 21.76 |
+| 50 | GA | -16.17 | 0.24 |
+| 50 | Hibridi GA + SA | -16.00 | 24.64 |
+| 50 | SA | -13.17 | 30.80 |
+
+Në 12 krahasimet e përputhura, GA doli më mirë se SA në 9 raste (2 barazime);
+GA dhe hibridi patën rezultate të afërta: GA fitoi 5 herë, hibridi 4 herë dhe
+3 përfunduan barazim. GA dha mesataren më të ulët të energjisë në të dyja
+gjatësitë dhe kohën më të shkurtër në këtë provë. Hibridi ishte afër GA-së në
+energjinë mesatare për gjatësi 50. Rezultatet sugjerojnë se GA është zgjedhja
+më e mirë nga këto tri metoda për këtë grup të vogël sekuencash, kur merren
+parasysh bashkë cilësia dhe koha. Tri përsëritje për rast nuk mjaftojnë për të
+përgjithësuar renditjen te sekuenca të tjera.
+
+Koha për SA-në dhe hibridin ishte dukshëm më e lartë se për GA-në. Kjo është
+matje e implementimeve aktuale me instrumentimin e eksperimentit; ajo nuk
+izolon vetëm koston teorike të algoritmeve dhe varet nga implementimi.
+
+Grafikët për këtë provë të veçantë:
+
+![Energjia mesatare sipas gjatësisë për tri algoritmet](results/large_sequence_comparison/plots/energy_by_length.png)
+
+![Energjia për secilën sekuencë të njëjtë](results/large_sequence_comparison/plots/energy_by_sequence.png)
+
+![Koha mediane sipas gjatësisë](results/large_sequence_comparison/plots/runtime_by_length.png)
+
+Të dhënat e riprodhueshme janë te `results/large_sequence_comparison/`:
+`runs.csv`, `summary_by_sequence.csv`, `paired_energy.csv` dhe
+`paired_comparison.csv`. Skripti është `scripts/benchmark_large_sequences.py`.
+Ky është eksperiment shtesë me buxhet 500; rezultatet kryesore historike më
+sipër mbeten të bazuara në buxhetin e tyre prej 200 vlerësimesh.
 
 ## 7. Diskutim kritik dhe kufizimet
 
@@ -452,12 +465,12 @@ iteracionesh e bëjnë këtë veçanërisht të rëndësishme: pas iteracionit 1
 SA mbetet në temperaturë rreth 3.68.
 
 Kufizime të tjera janë modeli binar i thjeshtuar HP, diskretizimi në rrjetë,
-varësia stokastike nga seed-et, intervali i vogël i gjatësive dhe mungesa e
-eksperimenteve të matura 3D. Rezultatet 2D janë dëshmi për këto implementime,
-raste dhe buxhet; ato nuk provojnë se hibridi është përgjithësisht më i dobët
-ose se ndonjë algoritëm parashikon strukturën reale të proteinave. Kufijtë
-teorikë të ecjeve numërojnë ecje të mundshme, jo konformacione me energji të
-ndryshme; edhe kur është e disponueshme, pjesa e kandidatëve të eliminuar
+varësia stokastike nga seed-et dhe numri i kufizuar i sekuencave e
+përsëritjeve në provën shtesë. Rezultatet janë dëshmi për këto implementime,
+rastet dhe buxhetet e testuara; ato nuk provojnë se hibridi është përgjithësisht
+më i dobët ose se ndonjë algoritëm parashikon strukturën reale të proteinave.
+Kufijtë teorikë të ecjeve numërojnë ecje të mundshme, jo konformacione me energji
+të ndryshme; edhe kur është e disponueshme, pjesa e kandidatëve të eliminuar
 llogaritet kundrejt propozimeve të gjeneruara, jo kundrejt hapësirës së saktë
 të kërkimit.
 
@@ -473,4 +486,3 @@ të kërkimit.
   `src/hp_folding/local_moves.py`
 - Kufijtë e ecjeve dhe çelësat e eksplorimit: `src/hp_folding/search_space.py`
 - Konfigurimi dhe matjet eksperimentale: `src/hp_folding/experiment_runner.py`
-- Implementimi 3D: `src/hp_folding/optimizer_3d.py`

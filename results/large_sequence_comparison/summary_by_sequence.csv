@@ -1,0 +1,13 @@
+case_id,protein_length,sequence_type,algorithm,runs,mean_best_energy,std_best_energy,median_runtime_seconds,mean_energy_evaluations
+real_HBB_N40,40,real_amino_acid,genetic_algorithm,3,-13.0,2.6457513110645907,0.34348289998888504,500.0
+real_HBB_N40,40,real_amino_acid,hybrid_ga_sa,3,-11.0,1.0,19.649411999998847,500.0
+real_HBB_N40,40,real_amino_acid,simulated_annealing,3,-8.0,2.0,23.48267029999988,500.0
+real_HBB_N50,50,real_amino_acid,genetic_algorithm,3,-13.666666666666666,1.1547005383792515,0.4830985000007786,500.0
+real_HBB_N50,50,real_amino_acid,hybrid_ga_sa,3,-12.333333333333334,0.5773502691896255,25.63713519999874,500.0
+real_HBB_N50,50,real_amino_acid,simulated_annealing,3,-13.666666666666666,2.0816659994661326,24.266038400004618,500.0
+syn_H70_N40,40,synthetic_hp,genetic_algorithm,3,-15.0,0.0,0.2569272999971872,500.0
+syn_H70_N40,40,synthetic_hp,hybrid_ga_sa,3,-15.666666666666666,1.5275252316519468,20.925203999999212,500.0
+syn_H70_N40,40,synthetic_hp,simulated_annealing,3,-12.666666666666666,2.0816659994661326,20.074483100004727,500.0
+syn_H70_N50,50,synthetic_hp,genetic_algorithm,3,-18.666666666666668,1.5275252316519463,0.1871335000032559,500.0
+syn_H70_N50,50,synthetic_hp,hybrid_ga_sa,3,-19.666666666666668,0.5773502691896255,23.959147200002917,500.0
+syn_H70_N50,50,synthetic_hp,simulated_annealing,3,-12.666666666666666,3.5118845842842465,46.591757999995025,500.0
